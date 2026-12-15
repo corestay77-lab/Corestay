@@ -35,6 +35,7 @@ export default function Login() {
             <label className="au-field">Password<span className="box"><input name="password" type={show ? "text" : "password"} required autoComplete="current-password" placeholder="••••••••" /><button type="button" className="au-eye" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Sembunyikan" : "Lihat"}</button></span></label>
             {err && <p className="au-err" role="alert">{err}</p>}
             <button className="au-btn" disabled={busy}>{busy ? "Memeriksa..." : "Masuk"}</button>
+            <p className="au-foot">Belum punya akun? <a href="/daftar">Daftar di sini</a></p>
             <p className="au-foot">Belum bisa masuk? <a href="/status">Cek status pengaturan</a>{lic ? <> · <a href={lic}>Superadmin</a></> : null}</p>
           </form>
         </section>

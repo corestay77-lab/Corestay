@@ -1,8 +1,10 @@
 import Link from "next/link";
-import Brand from "@/components/Brand";
 import { redirect } from "next/navigation";
+import Icon3D, { type IconName } from "@/components/Icon3D";
 import { currentUser, tenantInfo, userModules } from "@/lib/data";
+import { buildSummary } from "@/lib/exec/summary";
 import { MODULES } from "@/lib/modules";
+import css from "./home.module.css";
 
 export default async function Home() {
   const s = await currentUser(); if (!s) redirect("/login");
@@ -11,27 +13,55 @@ export default async function Home() {
   const mg = s.role !== "staff", RL: Record<string, string> = { owner: "Owner", gm: "General Manager", staff: "Staf" };
   // Staf hanya melihat aplikasi yang diberikan; Owner/GM juga melihat modul yang belum berlisensi (terkunci).
   const keys = Object.keys(MODULES).filter((k) => mg || on.includes(k));
+  // Ringkasan asli hanya untuk Owner/GM. Jika gagal dibaca, beranda tetap tampil.
+  const sum = mg ? await buildSummary(s, null, "m").catch((e) => { console.error("home summary", e); return null; }) : null;
+
+  const now = new Date(), tz = "Asia/Jakarta";
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).format(now));
+  const greet = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 18 ? "Selamat sore" : "Selamat malam";
+  const date = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: tz });
+
   return (
-    <div className="cs-page"><main className="cs-wrap">
-      <div className="cs-top">
-        <Brand />
-        <form method="post" action="/api/logout"><button className="cs-ghost">Keluar</button></form>
+    <div className={css.page}>
+      <div className={css.wrap}>
+        <header className={css.head}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-icon.png" alt="CoreStay" width={44} height={44} />
+          <div><h1>{t.name}</h1><small>{date}</small></div>
+          <form method="post" action="/api/logout"><button className={css.out} aria-label="Keluar">⎋</button></form>
+        </header>
+        <main className={css.main}>
+          <div className={css.greet}>
+            <Icon3D name="home" size={52} />
+            <div><b>{greet}</b><small>{s.name} ({RL[s.role]})</small></div>
+          </div>
+          {mg && (
+            <Link href="/executive" className={css.hero}>
+              <span>Dashboard Executive · tingkat hunian</span>
+              <span className={css.big}>{sum?.occ != null ? `${sum.occ}%` : "—"}</span>
+              <span className={css.chips}>
+                {sum?.kpis.filter((k) => k.k !== "occ").slice(0, 3).map((k) => <span key={k.l}>{k.l}: {k.v}</span>)}
+                <span>Lihat ringkasan</span>
+              </span>
+            </Link>
+          )}
+          <div className={css.grid}>
+            {keys.map((k) => {
+              const m = MODULES[k], active = on.includes(k);
+              const body = <><Icon3D name={active ? (k as IconName) : "lock"} /><span><b>{m.short}</b><small>{!active ? "Belum aktif" : m.ready ? "Buka" : "Segera hadir"}</small></span></>;
+              return active
+                ? <Link key={k} href={m.href} className={css.card} title={m.desc}>{body}</Link>
+                : <div key={k} className={`${css.card} ${css.off}`}>{body}</div>;
+            })}
+            {mg && <Link href="/team" className={css.card}><Icon3D name="team" /><span><b>Kelola Tim</b><small>Akses staf</small></span></Link>}
+          </div>
+          {!keys.length && <p>Belum ada aplikasi yang diberikan ke akun Anda. Hubungi admin hotel.</p>}
+        </main>
       </div>
-      <section className="cs-hero">
-        <span className="cs-badge">{RL[s.role]} · {s.name}</span>
-        <h1 style={{ marginTop: 12 }}>{mg ? "Executive" : t.name}</h1>
-        <p>{t.name}{t.hotels.length ? " · " + t.hotels.map((h) => h.name).join(", ") : ""}</p>
-      </section>
-      <h2 className="cs-h2">Aplikasi</h2>
-      <div className="cs-grid">
-        {keys.map((k) => { const m = MODULES[k], style = { ["--c" as string]: m.color };
-          return on.includes(k)
-            ? <Link key={k} href={m.href} className="cs-glass cs-app" style={style}><span className="cs-ic">{m.icon}</span><b>{m.name}</b><small>{m.desc}</small>{!m.ready && <span className="cs-badge" style={{ alignSelf: "flex-start" }}>Segera hadir</span>}</Link>
-            : <div key={k} className="cs-glass cs-app cs-off" style={style}><span className="cs-ic">🔒</span><b>{m.name}</b><small>Belum aktif pada lisensi</small></div>; })}
-        {mg && <Link href="/executive" className="cs-glass cs-app" style={{ ["--c" as string]: "#f1c768" }}><span className="cs-ic">📈</span><b>Dashboard Executive</b><small>Ringkasan dan isu utama dari semua aplikasi</small></Link>}
-        {mg && <Link href="/team" className="cs-glass cs-app" style={{ ["--c" as string]: "#7c5cff" }}><span className="cs-ic">🔑</span><b>Kelola tim</b><small>Buat login Housekeeping, Engineering, Sales, dan tim lain</small></Link>}
-      </div>
-      {!keys.length && <p className="cs-mu">Belum ada aplikasi yang diberikan ke akun Anda. Hubungi admin hotel.</p>}
-    </main></div>
+      <nav className={css.nav} aria-label="Menu utama">
+        <Link href="/" aria-current="page"><Icon3D name="home" size={32} />Beranda</Link>
+        {keys.filter((k) => on.includes(k)).slice(0, 4).map((k) => <Link key={k} href={MODULES[k].href}><Icon3D name={k as IconName} size={32} />{MODULES[k].short}</Link>)}
+      </nav>
+    </div>
   );
 }
