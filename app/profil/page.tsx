@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { ChevronRight, Download, FileBadge, Lock, LogOut, MessagesSquare, Phone, Smartphone, Trash2, User, UserRound } from "lucide-react";
+import { ChevronRight, Download, FileBadge, Lock, LogOut, MessagesSquare, Phone, Smartphone, Trash2, User, UserRound, Users } from "lucide-react";
 import Shell from "@/components/Shell";
 import { currentUser, tenantInfo } from "@/lib/data";
 import pkg from "@/package.json";
@@ -47,8 +47,8 @@ export default async function Profil() {
         <Judul>Pengaturan Akun</Judul>
         <Menu icon={User} color={GREEN} title="Informasi Pribadi" sub="Pengaturan terkait informasi akun">
           Username: {s.name}<br />Jabatan: {RL[s.role]}<br />Perusahaan: {t.name}
-          {s.role !== "staff" && <><br /><a href="/team">Kelola Tim</a></>}
         </Menu>
+        {s.role !== "staff" && <a href="/team" style={{ ...rowStyle, ...line }}><Isi icon={Users} color={BLUE} title="Kelola Tim" sub="Buat login dan atur akses staf" /></a>}
         <Menu icon={Lock} color={BLUE} title="Password" sub="Pengaturan terkait password akun"><Akun mode="password" /></Menu>
         <Menu icon={Trash2} color={GREEN} title="Hapus Akun" sub="Penghapusan akun secara permanen">
           {s.role === "owner" ? "Akun Owner tidak bisa dihapus sendiri. Hubungi admin CoreStay." : <Akun mode="hapus" />}
