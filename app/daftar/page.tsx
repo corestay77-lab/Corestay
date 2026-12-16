@@ -6,7 +6,7 @@ import css from "./daftar.module.css";
 export const metadata = { title: "Daftar · CoreStay" };
 
 export default function Daftar() {
-  const lic = process.env.NEXT_PUBLIC_LICENSE_URL;
+  const lic = process.env.NEXT_PUBLIC_LICENSE_URL || "https://corestay-lisensi.vercel.app/login";
   return (
     <div className={css.page}>
       <main className={css.wrap}>
@@ -17,11 +17,10 @@ export default function Daftar() {
         <p className={css.info}><ShieldCheck aria-hidden="true" style={{ flex: "none" }} /><span>Data setiap hotel <b>terpisah</b> dari hotel lain dan dibuka dengan <b>akun serta password</b> masing-masing. Akses staf mengikuti izin yang diberikan.</span></p>
 
         <details className={css.card}>
-          <summary className={css.head}><PencilLine aria-hidden="true" /><span><b>Daftarkan hotel saya</b><small>Akun dibuat oleh CoreStay Advisory. Siapkan 4 data singkat.</small></span></summary>
+          <summary className={css.head}><PencilLine aria-hidden="true" /><span><b>Daftarkan hotel baru</b><small>Dibuat oleh Superadmin lewat Aplikasi Lisensi.</small></span></summary>
           <div className={css.body}>
-            <ol><li>Nama hotel dan kota</li><li>Nama grup atau perusahaan</li><li>Username untuk Owner</li><li>Modul yang dibutuhkan</li></ol>
-            <p>Kirim data tersebut ke CoreStay Advisory. Jangan kirim password lewat chat.</p>
-            {lic && <p><a href={lic}>Buka Aplikasi Lisensi (khusus admin)</a></p>}
+            <ol><li>Masuk ke Aplikasi Lisensi sebagai Superadmin</li><li>Pilih <b>Klien baru</b>, isi nama hotel, kota, dan username Owner</li><li>Pilih modul dan masa berlaku lisensi</li><li>Berikan login dan password awal ke Owner hotel</li></ol>
+            <p><a href={lic}>Buka Aplikasi Lisensi (khusus Superadmin)</a></p>
           </div>
         </details>
 
@@ -31,7 +30,7 @@ export default function Daftar() {
         </details>
 
         <div className={css.card}>
-          <Link href="/login" className={css.head}><LogIn aria-hidden="true" /><span><b>Saya staf hotel</b><small>Minta login ke Owner atau GM hotel Anda, lalu masuk.</small></span></Link>
+          <Link href="/login" className={css.head}><LogIn aria-hidden="true" /><span><b>Saya staf hotel</b><small>User baru dibuat Owner atau GM lewat menu Kelola Tim, lalu masuk.</small></span></Link>
         </div>
 
         <Link href="/login" className={css.login}>Sudah punya akun? Masuk di sini</Link>

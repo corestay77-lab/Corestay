@@ -1,9 +1,10 @@
 import { useId } from "react";
 
-export type IconName = "hris" | "finance" | "crm" | "ops" | "budget" | "team" | "home" | "lock";
+export type IconName = "hris" | "finance" | "crm" | "ops" | "budget" | "team" | "home" | "lock" | "layanan" | "aktivitas" | "profil";
 const COLORS: Record<IconName, [string, string]> = {
   hris: ["#F08BAE", "#C2396B"], finance: ["#6FA0F5", "#2F5FC4"], crm: ["#F5B84B", "#C77C0A"], ops: ["#A58BF0", "#6444C0"],
   budget: ["#4CC3A0", "#127A5C"], team: ["#7C8DB0", "#35466E"], home: ["#5FB6C0", "#1F6F7E"], lock: ["#C5CBD6", "#737D90"],
+  layanan: ["#6FA0F5", "#2F5FC4"], aktivitas: ["#F5B84B", "#C77C0A"], profil: ["#A58BF0", "#6444C0"],
 };
 
 // Ikon bergaya 3D: gradasi, lapisan bayangan, dan kilap. Tidak butuh file gambar.
@@ -17,6 +18,9 @@ export default function Icon3D({ name, size = 48 }: { name: IconName; size?: num
     budget: <>{[35, 26, 17].map((y) => <g key={y}><ellipse cx="24" cy={y + 4} rx="17" ry="7" fill={b} /><ellipse cx="24" cy={y} rx="17" ry="7" fill={f} /></g>)}<ellipse cx="24" cy="17" rx="9" ry="3.5" fill="#fff6" /></>,
     team: <g transform="rotate(-45 24 24)"><path d="M22 22h23v7h-5v6h-6v-6H22z" fill={b} /><circle cx="14" cy="26" r="12" fill={b} /><path d="M22 20h23v7H22z" fill={f} /><circle cx="14" cy="23" r="12" fill={f} /><circle cx="11" cy="23" r="4" fill="#fff" /></g>,
     home: <><rect x="10" y="21" width="28" height="22" rx="4" fill="#DCE6EC" /><rect x="8" y="19" width="28" height="22" rx="4" fill="#fff" /><rect x="18" y="27" width="10" height="14" rx="3" fill={f} /><path d="M3 25L24 7l21 18v3H3z" fill={b} /><path d="M3 24L24 5l21 19z" fill={f} /></>,
+    layanan: <><rect x="6" y="6" width="16" height="16" rx="5" fill={f} /><rect x="26" y="6" width="16" height="16" rx="5" fill={b} /><rect x="6" y="26" width="16" height="16" rx="5" fill={b} /><rect x="26" y="26" width="16" height="16" rx="5" fill={f} /></>,
+    aktivitas: <><circle cx="24" cy="26" r="19" fill={b} /><circle cx="24" cy="23" r="19" fill={f} /><path d="M24 12v11l8 5" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></>,
+    profil: <><path d="M7 46c0-11 7-16 17-16s17 5 17 16z" fill={b} /><circle cx="24" cy="18" r="10" fill={b} /><path d="M7 43c0-11 7-16 17-16s17 5 17 16z" fill={f} /><circle cx="24" cy="15" r="10" fill={f} /></>,
     lock: <><path d="M15 24v-8a9 9 0 0 1 18 0v8" fill="none" stroke={b} strokeWidth="5" /><rect x="8" y="23" width="32" height="21" rx="7" fill={b} /><rect x="8" y="21" width="32" height="20" rx="7" fill={f} /><circle cx="24" cy="31" r="4" fill="#fff" /></>,
   };
   return (
