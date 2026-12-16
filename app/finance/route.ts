@@ -1,3 +1,4 @@
+import { withNav } from "@/lib/bottomnav";
 import { currentUser, tenantInfo, userModules } from "@/lib/data";
 import { FINANCE_HTML } from "@/lib/finance/html";
 import { getDoc } from "@/lib/finance/store";
@@ -12,5 +13,5 @@ export async function GET() {
   const [t, doc] = await Promise.all([tenantInfo(s.tid), getDoc(s.tid)]);
   const boot = { state: doc?.data ?? null, version: doc?.version ?? 0, hotels: (t?.hotels || []).map((h) => h.name) };
   const js = "window.__CS=" + JSON.stringify(boot).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + ";";
-  return new Response(FINANCE_HTML.replace("/*__CS__*/", () => js), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(withNav(FINANCE_HTML.replace("/*__CS__*/", () => js), "Layanan"), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

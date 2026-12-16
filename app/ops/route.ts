@@ -1,3 +1,4 @@
+import { withNav } from "@/lib/bottomnav";
 import { currentUser, userModules } from "@/lib/data";
 import { OPS_HTML } from "@/lib/ops/html";
 import { getDoc, resolveHotel } from "@/lib/ops/store";
@@ -15,5 +16,5 @@ export async function GET(req: Request) {
   const doc = await getDoc(s.tid, hotel.id);
   const boot = { state: doc?.data ?? null, version: doc?.version ?? 0, hotel, hotels, me: { u: s.name.toLowerCase(), gm: s.role !== "staff" } };
   const js = "window.__CS=" + JSON.stringify(boot).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + ";";
-  return new Response(OPS_HTML.replace("/*__CS__*/", () => js), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(withNav(OPS_HTML.replace("/*__CS__*/", () => js), "Layanan"), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
