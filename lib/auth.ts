@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-export type Sess = { uid: string; tid: string; role: string; name: string; exp: number };
+export type Sess = { uid: string; tid: string; role: string; name: string; exp: number; demo?: boolean };
 const secret = () => { const s = process.env.SESSION_SECRET; if (!s || s.length < 32) throw new Error("SESSION_SECRET minimal 32 karakter"); return s; };
 const mac = (b: string) => createHmac("sha256", secret()).update(b).digest("base64url");
 

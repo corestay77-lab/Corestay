@@ -21,6 +21,7 @@ export default async function Home() {
 
   return (
     <Shell hotel={t.name} active="Beranda">
+      {s.demo && <div className={css.empty} style={{ padding: 14, fontSize: 13 }}>Mode demo: semua data di sini hanya contoh dan dihapus otomatis dalam 24 jam. Akun pengguna tidak bisa dikelola.</div>}
       <div className={css.greet}>
         <Icon3D name="home" size={52} />
         <div><b>{greet}</b><small>{s.name} ({RL[s.role]})</small></div>

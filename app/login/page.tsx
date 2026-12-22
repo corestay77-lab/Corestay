@@ -13,6 +13,13 @@ export default function Login() {
     const dj = r.status === 401 || r.status === 429 ? {} : await r.json().catch(() => ({}));
     setErr(r.status === 429 ? "Terlalu banyak percobaan. Coba lagi dalam 15 menit." : r.status === 401 ? "Nama hotel, login, atau password salah." : dj.hint || "Server belum siap. Buka halaman /status untuk memeriksa pengaturan.");
   }
+  async function demo() {
+    setBusy(true); setErr("");
+    const r = await fetch("/api/demo", { method: "POST" }).catch(() => null);
+    if (r?.ok) { location.href = (await r.json()).to || "/"; return; }
+    setBusy(false);
+    setErr(r?.status === 429 ? "Terlalu banyak percobaan demo. Coba lagi dalam 1 jam." : "Mode demo belum bisa dipakai. Coba lagi sebentar.");
+  }
   const lic = process.env.NEXT_PUBLIC_LICENSE_URL;
   return (
     <div className="au-page">
@@ -35,7 +42,7 @@ export default function Login() {
             <label className="au-field">Password<span className="box"><input name="password" type={show ? "text" : "password"} required autoComplete="current-password" placeholder="••••••••" /><button type="button" className="au-eye" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Sembunyikan" : "Lihat"}</button></span></label>
             {err && <p className="au-err" role="alert">{err}</p>}
             <button className="au-btn" disabled={busy}>{busy ? "Memeriksa..." : "Masuk"}</button>
-            <p className="au-foot">Belum punya akun? <a href="/daftar">Daftar di sini</a></p>
+            <p className="au-foot"><button type="button" onClick={demo} disabled={busy} style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "inherit", textDecoration: "underline", cursor: "pointer" }}>Masuk tanpa akun</button></p>
             <p className="au-foot">Belum bisa masuk? <a href="/status">Cek status pengaturan</a>{lic ? <> · <a href={lic}>Superadmin</a></> : null}</p>
           </form>
         </section>

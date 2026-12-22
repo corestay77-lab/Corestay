@@ -7,10 +7,10 @@ const HOTELS = (tid: string) => sql.query("select id,name from hotels where tena
 const deny = () => NextResponse.json({ error: "Tidak diizinkan." }, { status: 403 });
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 // Hanya Owner dan GM yang boleh mengelola tim; tenant_id selalu dari sesi.
-async function actor() { const s = await currentUser(); return s && s.role !== "staff" ? s : null; }
+async function actor(write = true) { const s = await currentUser(); return s && s.role !== "staff" && !(write && s.demo) ? s : null; }
 
 export async function GET() {
-  const s = await actor(); if (!s) return deny();
+  const s = await actor(false); if (!s) return deny();
   return NextResponse.json({ users: await listUsers(s.tid), modules: await tenantModules(s.tid), hotels: await HOTELS(s.tid), me: s.uid, role: s.role });
 }
 
