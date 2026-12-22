@@ -897,6 +897,8 @@ export default function HotelBudgetPage() {
       const combined=[...local,...list];
       setReports(combined);
       if(combined.length) setSelectedReport(prev=>prev||combined[0].id);
+      // Akun demo: langsung buka laporan contoh agar form terlihat terisi (satu kali saja, tidak menimpa isian berikutnya).
+      if(data.demo&&combined.length&&!(window as any).__demoOpened){(window as any).__demoOpened=1;openSaved(combined[0]);}
     }catch(e){setMessage(e instanceof Error?e.message:"Gagal membaca laporan tersimpan.");}
     finally{setLoadingReports(false);}
   },[]);

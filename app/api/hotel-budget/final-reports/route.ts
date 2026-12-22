@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Laporan belum dapat dibaca. Coba lagi atau hubungi admin." }, { status: 503 });
   }
   const reports = (data || []).map((row: any) => ({ id: row.id, hotel_name: row.report_json?.form_data?.hotelName || row.file_name || "Hotel", period_label: row.report_json?.form_data?.period || "", calculated_data: row.report_json?.calculated_data || {}, validation_data: row.report_json?.validation_data || {}, created_at: row.created_at, form_data: row.report_json?.form_data || {} }));
-  return NextResponse.json({ reports });
+  return NextResponse.json({ reports, demo: !!auth.s.demo });
 }
 
 export async function DELETE(request: NextRequest) {

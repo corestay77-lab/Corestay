@@ -50,8 +50,19 @@ export function budgetForm(hotel: string, year: number, month: number, scale: nu
   const fy = year + 1, monthly = MONTHS.map((_, i) => { const occ = 66 + ((i * 5) % 14), adr = 850000 * (1 + i * 0.004); return { occupancy: String(occ), adr: String(Math.round(adr)), fbRevenue: String(Math.round(120 * 30 * (occ / 100) * adr * 0.3)), otherRevenue: String(Math.round(120 * 30 * (occ / 100) * adr * 0.04)), operatingCosts: String(Math.round(120 * 30 * (occ / 100) * adr * 0.55)) }; });
   const annual = Array.from({ length: 10 }, (_, i) => { const occ = 70 + Math.min(i, 5), adr = 850000 * 1.04 ** (i + 1), room = 120 * 365 * (occ / 100) * adr; return { rooms: "120", occupancy: String(occ), adr: String(Math.round(adr)), fbRevenue: String(Math.round(room * 0.3)), otherRevenue: String(Math.round(room * 0.04)), operatingCosts: String(Math.round(room * 0.52)) }; });
   return {
-    hotelName: hotel, period: `${MONTHS[month - 1]} ${year}`, yearStart: String(fy), payrollEmployees: [], confirmAccountReview: true,
-    statistics: { days: "30", rooms: "120", outInventory: "0", houseUse: "20", outOfOrder: "40", complimentary: "30", roomPaid: String(Math.round(2500 * scale)), occupancy: "71.5", exchangeRate: "16000", averageSellingRate: "850000" },
+    hotelName: hotel, period: `${MONTHS[month - 1]} ${year}`, yearStart: String(fy), confirmAccountReview: true,
+    statistics: {
+      days: "30", rooms: "120", outInventory: "0", houseUse: "20", outOfOrder: "40", complimentary: "30", roomPaid: String(Math.round(2500 * scale)), occupancy: "71.5", exchangeRate: "16000", averageSellingRate: "850000",
+      modBusinessCenterRevenue: "5000000", modMassageRevenue: "30000000", modLaundryRevenue: "45000000", modOtherIncomeRevenue: "10000000",
+      fbBanquetEventsPerYear: "120", fbBanquetGuestsPerEvent: "150", fbBanquetRevenuePerGuest: "250000", fbRoomServiceOrdersPerDay: "25", fbRoomServiceAverageOrderValue: "180000",
+      fbOtherRevenueMethod: "direct", fbOtherAnnualRevenue: "300000000", fbAverageGuestsPerRoom: "1.8", fbLengthOfStay: "1.9", fbRestaurantCoverPercent: "45", fbAverageBreakfastCheck: "95000",
+      fbMeetingRoomAUnits: "2", fbMeetingRoomAEventsPerYear: "90", fbMeetingRoomAPax: "40", fbMeetingRoomACoverPercent: "60",
+      fbMeetingRoomBUnits: "1", fbMeetingRoomBEventsPerYear: "60", fbMeetingRoomBPax: "80", fbMeetingRoomBCoverPercent: "55", fbMeetingRoomOperatingDays: "250",
+      fbBallroomCapacity: "400", fbBallroomCoverPercent: "50", fbBallroomEventsPerYear: "40", fbAverageMeetingCheck: "220000",
+      fbMonthlyInputs: MONTHS.map((_, i) => ({ restaurantRevenue: String(110000000 + i * 3000000), meetingRoomARevenue: "45000000", meetingRoomBRevenue: "30000000", ballroomRevenue: String(70000000 + (i % 4) * 10000000), additionalMeetingRevenue: "10000000", historicalRestaurantRevenue: String(101000000 + i * 3000000), historicalMeetingRoomARevenue: "41000000", historicalMeetingRoomBRevenue: "27000000", historicalBallroomRevenue: String(64000000 + (i % 4) * 9000000), historicalAdditionalMeetingRevenue: "9000000", note: "" })),
+    },
+    payrollEmployees: ([["Front Office", "Front Office Manager", 1, 9000000], ["Front Office", "Receptionist", 6, 5500000], ["Housekeeping", "Housekeeping Supervisor", 3, 6500000], ["Housekeeping", "Room Attendant", 18, 4800000], ["F&B", "Waiter", 12, 4900000], ["F&B", "Cook", 8, 5600000], ["Engineering", "Technician", 5, 6000000], ["Sales & Marketing", "Sales Executive", 3, 6800000]] as [string, string, number, number][])
+      .map(([department, position, n, basic], i) => ({ id: "pe" + i, department, position, headcount: String(n), basicSalary: String(basic), medical: "350000", meal: "600000", ptkpAnnual: "54000000", insuranceMonthly: "220000", otherMonthly: "150000" })),
     accounts, accountLines: ACCOUNT_LINES, customAccounts: [], forecast: { monthly, annual },
     notes: "Contoh laporan untuk demo CoreStay.", actionRecommendation: "Tingkatkan okupansi hari kerja lewat paket korporat dan meeting.", actionOwner: "Sales & Marketing", actionTarget: "Okupansi 75%", actionStatus: "Berjalan", actionProgress: "40",
   };
