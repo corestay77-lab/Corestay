@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { SCHEMA } from "@/lib/schema";
 
-export const MOD_KEYS = ["hris", "finance", "crm", "ops", "budget"];
+export const MOD_KEYS = ["hris", "finance", "crm", "ops", "budget", "purchasing"];
 export type NewTenant = { slug: string; name: string; hotel: string; city?: string; username: string; password: string; modules: string[]; days: number };
 
 // Membuat klien lengkap: klien, hotel pertama, Owner, dan lisensi. Dipakai /setup dan Aplikasi Lisensi.

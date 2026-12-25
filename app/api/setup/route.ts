@@ -6,7 +6,7 @@ import { SCHEMA } from "@/lib/schema";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
-const MODS = ["hris", "finance", "crm", "ops", "budget"];
+const MODS = ["hris", "finance", "crm", "ops", "budget", "purchasing"];
 
 // Membuat tabel dan klien pertama dari browser. Dilindungi SETUP_KEY dan hanya berfungsi selama belum ada klien.
 export async function POST(req: Request) {

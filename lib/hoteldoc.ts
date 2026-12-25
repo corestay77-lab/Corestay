@@ -12,7 +12,7 @@ export async function resolveHotel(s: Sess, wanted?: string | null): Promise<{ h
 }
 
 // Satu dokumen per hotel per aplikasi. Nama tabel hanya dari daftar tetap di bawah (bukan dari masukan pengguna).
-const TABLES = ["ops_doc", "crm_doc"] as const;
+const TABLES = ["ops_doc", "crm_doc", "purchasing_doc"] as const;
 export function makeStore(table: (typeof TABLES)[number]) {
   if (!TABLES.includes(table)) throw new Error("tabel tidak dikenal");
   let ready: Promise<unknown> | null = null;

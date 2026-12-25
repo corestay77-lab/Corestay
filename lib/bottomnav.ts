@@ -28,7 +28,7 @@ export const activeTab = (path: string): Tab | null => {
   if (path.startsWith("/aktivitas")) return "Aktivitas";
   if (path.startsWith("/profil")) return "Profil";
   if (path.startsWith("/executive")) return "Beranda";
-  if (["/layanan", "/hris", "/budget", "/team", "/m/", "/ops", "/crm", "/finance"].some((p) => path === p || path.startsWith(p + (p.endsWith("/") ? "" : "/")) || path.startsWith(p))) return "Layanan";
+  if (["/layanan", "/hris", "/budget", "/team", "/m/", "/ops", "/crm", "/finance", "/purchasing"].some((p) => path === p || path.startsWith(p + (p.endsWith("/") ? "" : "/")) || path.startsWith(p))) return "Layanan";
   return null; // login, daftar, setup, admin, absen, dan halaman lain: tanpa menu
 };
 // Untuk aplikasi HTML mandiri: sisipkan menu sebelum </body>, geser tombol melayang bawaan ke atas menu.

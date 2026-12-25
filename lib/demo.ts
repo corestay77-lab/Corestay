@@ -7,6 +7,8 @@ import { newHotelDoc } from "@/lib/hris/tenant";
 import { putDoc as opsPut } from "@/lib/ops/store";
 import { putDoc as crmPut } from "@/lib/crm/store";
 import { putDoc as finPut } from "@/lib/finance/store";
+import { putDoc as purPut } from "@/lib/purchasing/store";
+import { makePurchasingSeed } from "@/lib/purchasing/seed";
 import { ensureBudgetTable } from "@/lib/budget/guard";
 import { ACCOUNT_LINES, calculateBudget, emptyAccounts } from "@/lib/budget/hotel-budget-final";
 import opsSeed from "@/lib/demo-data/ops.json";
@@ -15,7 +17,7 @@ import finSeed from "@/lib/demo-data/finance.json";
 
 // Mode "Masuk tanpa akun": setiap pengunjung mendapat klien demo sendiri (terpisah dari data asli),
 // berisi hotel, Owner tamu, lisensi semua aplikasi, dan data contoh. Dihapus otomatis setelah 24 jam.
-const MODS = ["hris", "finance", "crm", "ops", "budget"];
+const MODS = ["hris", "finance", "crm", "ops", "budget", "purchasing"];
 const EMP: [string, string, string, number, number][] = [
   ["Andi Pratama", "Front Office", "Front Office Manager", 9000000, 1500000], ["Sari Wulandari", "Front Office", "Receptionist", 5500000, 750000],
   ["Budi Santoso", "Housekeeping", "Housekeeping Supervisor", 6500000, 800000], ["Dewi Lestari", "Housekeeping", "Room Attendant", 4800000, 500000],
@@ -123,6 +125,7 @@ export async function createDemo(ip: string): Promise<{ tid: string; uid: string
     const crm = fresh(crmSeed); crm.hotel = { n: hname, c: "Jakarta" };
     const fin = fresh(finSeed); for (const k of ["tx", "inv", "bills"]) for (const r of fin[k] || []) r.hotel = hname;
     await opsPut(tid, String(h.id), 0, ops, u.id); await crmPut(tid, String(h.id), 0, crm, u.id); await finPut(tid, 0, fin, u.id);
+    await purPut(tid, String(h.id), 0, makePurchasingSeed(hname), u.id);
     await ensureBudgetTable();
     const [yy, mm] = today.split("-").map(Number);
     for (const [scale, back] of [[0.94, 1], [1, 0]] as [number, number][]) {
@@ -131,13 +134,13 @@ export async function createDemo(ip: string): Promise<{ tid: string; uid: string
       await sql.query("insert into budget_report(tenant_id,user_id,file_name,report_json,created_at) values($1,$2,$3,$4::jsonb, now() - ($5 || ' days')::interval)", [tid, u.id, `${hname} - ${form.period}`.slice(0, 240), JSON.stringify(report), String(back * 30)]);
     }
     // Tim contoh (hanya bisa dilihat) dan riwayat aktivitas beberapa hari terakhir.
-    const staff: [string, string][] = [["sari.hk", "ops"], ["budi.eng", "ops"], ["dewi.sales", "crm"], ["rina.fin", "finance"]], ids: string[] = [];
+    const staff: [string, string][] = [["sari.hk", "ops"], ["budi.eng", "ops"], ["dewi.sales", "crm"], ["rina.fin", "finance"], ["gudang", "purchasing"]], ids: string[] = [];
     for (const [un, mod] of staff) { const [x] = await sql.query("insert into users(tenant_id,username,pass_hash,role,hotel_ids,modules) values($1,$2,$3,'staff',$4,$5) returning id", [tid, un, hashPassword(randomBytes(24).toString("hex")), [h.id], [mod]]); ids.push(x.id); }
     const ev: { u: string; a: string; d?: object; h: number }[] = [
       { u: u.id, a: "login", h: 1 }, { u: ids[0], a: "login", h: 3 }, { u: ids[2], a: "login", h: 6 }, { u: u.id, a: "user.modules", d: { id: ids[3] }, h: 20 }, { u: ids[1], a: "login", h: 27 },
       { u: u.id, a: "user.create", d: { username: "rina.fin", role: "staff" }, h: 30 }, { u: u.id, a: "finance.init", h: 31 }, { u: u.id, a: "user.create", d: { username: "dewi.sales", role: "staff" }, h: 52 },
       { u: u.id, a: "crm.init", h: 53 }, { u: ids[2], a: "login", h: 75 }, { u: u.id, a: "user.create", d: { username: "budi.eng", role: "staff" }, h: 98 }, { u: u.id, a: "user.create", d: { username: "sari.hk", role: "staff" }, h: 99 },
-      { u: u.id, a: "ops.init", h: 100 }, { u: u.id, a: "login", h: 101 },
+      { u: u.id, a: "ops.init", h: 100 }, { u: u.id, a: "purchasing.init", h: 40 }, { u: u.id, a: "login", h: 101 },
     ];
     await sql.query("insert into audit_log(tenant_id,user_id,action,detail,at) select $1, (x->>'u')::uuid, x->>'a', x->'d', now() - ((x->>'h') || ' hours')::interval from jsonb_array_elements($2::jsonb) x", [tid, JSON.stringify(ev)]);
     await sql.query("insert into audit_log(tenant_id,user_id,action,detail) values($1,$2,'demo.start',$3::jsonb)", [tid, u.id, JSON.stringify({ ip })]);

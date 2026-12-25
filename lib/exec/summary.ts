@@ -3,6 +3,7 @@ import type { Sess } from "@/lib/auth";
 import { tenantModules } from "@/lib/data";
 import { getDoc as finDoc } from "@/lib/finance/store";
 import { getDoc as opsDoc } from "@/lib/ops/store";
+import { getDoc as purDoc } from "@/lib/purchasing/store";
 import { getDoc as crmDoc } from "@/lib/crm/store";
 import { resolveHotel, type H } from "@/lib/hoteldoc";
 
@@ -92,6 +93,21 @@ export async function buildSummary(s: Sess, wanted: string | null, period: Perio
       mods.push({ key: "ops", status: "ok", stats: [{ l: "Okupansi", v: `${occ}%` }, { l: "Kamar siap jual", v: `${ready} dari ${rooms}` }, { l: "Kamar kotor", v: String(dirty) }, { l: "Work order terbuka", v: String(wo), tone: urg ? "bad" : late ? "warn" : undefined }] });
     }
   } catch (e) { console.error("exec ops", e); none("ops", "Data belum bisa dibaca."); }
+
+  if (lic.includes("purchasing")) try {
+    const docs = (await Promise.all(targets.map((h) => purDoc(s.tid, h.id)))).filter(Boolean) as { data: any }[];
+    if (!docs.length) none("purchasing", "Belum ada data. Buka aplikasi Purchasing untuk memulai."); else {
+      let val = 0, lowN = 0, prN = 0, poN = 0, poV = 0;
+      for (const { data: S } of docs) {
+        for (const i of S.items || []) { val += num(i.stock) * num(i.price); if (num(i.min) > 0 && num(i.stock) <= num(i.min)) lowN++; }
+        prN += (S.prs || []).filter((p: any) => p.status === "Diajukan").length;
+        for (const p of (S.pos || []).filter((p: any) => ["Draft", "Dikirim", "Sebagian"].includes(p.status))) { poN++; poV += (p.lines || []).reduce((a: number, l: any) => a + num(l.qty) * num(l.price), 0); }
+      }
+      if (lowN) issues.push({ sev: 2, mod: "purchasing", text: `${lowN} barang gudang di bawah stok minimum` });
+      if (prN) issues.push({ sev: 3, mod: "purchasing", text: `${prN} permintaan barang menunggu persetujuan` });
+      mods.push({ key: "purchasing", status: "ok", stats: [{ l: "Nilai stok", v: rp(val) }, { l: "Barang di bawah minimum", v: String(lowN), tone: lowN ? "warn" : undefined }, { l: "Permintaan menunggu", v: String(prN) }, { l: "PO terbuka", v: `${poN} · ${rp(poV)}` }] });
+    }
+  } catch (e) { console.error("exec purchasing", e); none("purchasing", "Data belum bisa dibaca."); }
 
   if (lic.includes("crm")) try {
     const docs = (await Promise.all(targets.map((h) => crmDoc(s.tid, h.id)))).filter(Boolean) as { data: any }[];
