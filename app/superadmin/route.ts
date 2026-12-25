@@ -37,7 +37,7 @@ async function ensureFirstTenant() {
     const [h] = await sql.query("insert into hotels(tenant_id,name,city) values($1,'Hotel Demo','Jakarta') returning id", [tid]);
     await sql.query("insert into users(tenant_id,username,pass_hash,role,hotel_ids) values($1,'owner',$2,'owner',$3)", [tid, hashPassword(randomBytes(24).toString("hex")), [h.id]]);
     const [l] = await sql.query("insert into licenses(tenant_id,code,expires_at) values($1,$2,current_date + 3650) returning id", [tid, "CS-" + randomBytes(5).toString("hex").toUpperCase()]);
-    for (const m of ["hris", "finance", "crm", "ops", "budget"]) await sql.query("insert into license_modules(license_id,module) values($1,$2)", [l.id, m]);
+    for (const m of ["hris", "finance", "crm", "ops", "budget", "purchasing"]) await sql.query("insert into license_modules(license_id,module) values($1,$2)", [l.id, m]);
   } catch (e) { if (tid) await sql.query("delete from tenants where id=$1", [tid]).catch(() => {}); throw e; }
 }
 const fail = () => NextResponse.json({ ok: false }, { status: 401 });

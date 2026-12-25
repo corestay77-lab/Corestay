@@ -21,7 +21,7 @@ export default async function Executive({ searchParams }: { searchParams: Promis
   const d = await buildSummary(s, q.h || null, period);
   const owner = s.role === "owner", max = Math.max(1, ...d.trend.map((t) => t.v));
   const url = (o: { t?: string; p?: string; h?: string | null }) => { const u = new URLSearchParams(); const t = o.t ?? tab, p = o.p ?? period, h = o.h === undefined ? d.hotel?.id : o.h; if (t !== "dashboard") u.set("t", t); if (p !== "m") u.set("p", p); if (h) u.set("h", h); const x = u.toString(); return "/executive" + (x ? "?" + x : ""); };
-  const order = (owner ? ["finance", "budget", "crm", "hris", "ops"] : ["ops", "hris", "crm", "budget", "finance"]).filter((k) => MODULES[k]);
+  const order = (owner ? ["finance", "budget", "crm", "hris", "ops", "purchasing"] : ["ops", "purchasing", "hris", "crm", "budget", "finance"]).filter((k) => MODULES[k]);
   const pending = d.approvals.length, urgent = d.issues.filter((i) => i.sev === 1).length;
   const bw = d.trend.length > 8 ? 9 : 36, step = 320 / d.trend.length;
   return (
