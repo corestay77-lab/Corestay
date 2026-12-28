@@ -1405,6 +1405,24 @@ export default function HotelBudgetPage() {
   };
 
   const updateMeta=(key:"hotelName"|"period"|"yearStart"|"notes"|"actionRecommendation"|"actionOwner"|"actionDue"|"actionTarget"|"actionStatus"|"actionProgress",value:string)=>setForm(prev=>({...prev,[key]:value}));
+  // Tarik realisasi otomatis dari Finance (tagihan, invoice, kas, termasuk belanja Purchasing) dan HRIS (gaji) untuk bulan pada kolom Periode.
+  const pullActuals=async()=>{
+    const MN=["januari","februari","maret","april","mei","juni","juli","agustus","september","oktober","november","desember"],EN=["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const per=(form.period||"").toLowerCase(),yr=/(20\d{2})/.exec(per)?.[1],mi=MN.findIndex(x=>per.includes(x))>=0?MN.findIndex(x=>per.includes(x)):EN.findIndex(x=>per.includes(x));
+    if(!yr||mi<0){setMessage("Isi Periode dengan bulan dan tahun (contoh: Desember 2026) lebih dulu.");return;}
+    setMessage("Menarik realisasi dari Finance dan HRIS...");
+    try{
+      const r=await fetch("/api/hotel-budget/actuals?hotel="+encodeURIComponent(form.hotelName||"")+"&period="+yr+"-"+String(mi+1).padStart(2,"0"),{cache:"no-store"});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||"Gagal menarik realisasi.");
+      const codes=Object.keys(d.accounts||{});
+      if(d.stats)setForm(prev=>({...prev,statistics:{...prev.statistics,...d.stats}}));
+      if(!codes.length){setMessage("Belum ada data realisasi untuk "+yr+"-"+String(mi+1).padStart(2,"0")+" di Finance atau HRIS untuk hotel ini.");return;}
+      const filled=codes.filter(c=>(form.accounts[c]?.actual||"").trim()!=="").length;
+      if(filled&&!window.confirm(filled+" akun sudah berisi angka aktual dan akan diganti dengan data otomatis. Lanjutkan?"))return;
+      setForm(prev=>({...prev,accounts:{...prev.accounts,...Object.fromEntries(codes.map(c=>[c,{...(prev.accounts[c]||{actual:"",budget:"",lastYear:"",ytdActual:"",ytdBudget:"",lastYearYtd:""}),actual:String(d.accounts[c].actual),ytdActual:String(d.accounts[c].ytdActual)}]))}}));
+      setMessage("Realisasi terisi otomatis: "+codes.length+" akun dari Finance ("+d.info.bills+" tagihan, "+d.info.invoices+" invoice, "+d.info.tx+" transaksi kas) dan HRIS ("+d.info.emps+" karyawan aktif; YTD gaji adalah perkiraan)"+(d.stats?"; statistik kamar dari Front Office":"")+". Periksa lalu lanjutkan.");
+    }catch(e){setMessage(e instanceof Error?e.message:"Gagal menarik realisasi.");}
+  };
   const updateAccount=(code:string,column:keyof AccountValue,value:string)=>setForm(prev=>({...prev,accounts:{...prev.accounts,[code]:{...(prev.accounts[code]||{actual:"",budget:"",lastYear:"",ytdActual:"",ytdBudget:"",lastYearYtd:""}),[column]:value}}}));
   const updateAllocation=(section:string,value:string)=>setForm(prev=>({...prev,budgetAllocations:{parentPercentBySection:{...(prev.budgetAllocations?.parentPercentBySection||{}),[section]:value},childPercentByCode:prev.budgetAllocations?.childPercentByCode||{}}}));
   const revenueTotalKey="__revenueAllOutletTotal";
@@ -2515,6 +2533,7 @@ return <div className="overflow-x-auto rounded-xl border border-slate-200 bg-whi
 
           {activeTab!=="export"&&<div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
             <button type="button" onClick={goPreviousStep} disabled={sectionIndex===0} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">← Tahap Sebelumnya</button>
+            <button type="button" onClick={pullActuals} className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100">⟳ Tarik realisasi otomatis</button>
             <button type="button" onClick={goNextStep} className="rounded-xl bg-gradient-to-r from-blue-700 to-violet-700 px-5 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5">Tahap Berikutnya →</button>
           </div>}
           {message&&<div className={"mt-4 rounded-xl border p-4 text-sm leading-6 "+(orchestrator==="passed"?"border-emerald-200 bg-emerald-50 text-emerald-900":orchestrator==="failed"?"border-rose-200 bg-rose-50 text-rose-900":"border-sky-200 bg-sky-50 text-sky-900")}>{message}{summary&&<p className="mt-2 font-semibold">{summary}</p>}</div>}
