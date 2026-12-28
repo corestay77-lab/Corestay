@@ -4,6 +4,10 @@ import { tenantModules } from "@/lib/data";
 import { getDoc as finDoc } from "@/lib/finance/store";
 import { getDoc as opsDoc } from "@/lib/ops/store";
 import { getDoc as purDoc } from "@/lib/purchasing/store";
+import { getDoc as fnbDoc } from "@/lib/fnb/store";
+import { getDoc as foDoc } from "@/lib/fo/store";
+import { dayStats, jkt, monthStats, todayBoard, type FoDoc } from "@/lib/fo/calc";
+import { fnbKpi, menuCost } from "@/lib/fnb/kpi";
 import { getDoc as crmDoc } from "@/lib/crm/store";
 import { resolveHotel, type H } from "@/lib/hoteldoc";
 
@@ -108,6 +112,38 @@ export async function buildSummary(s: Sess, wanted: string | null, period: Perio
       mods.push({ key: "purchasing", status: "ok", stats: [{ l: "Nilai stok", v: rp(val) }, { l: "Barang di bawah minimum", v: String(lowN), tone: lowN ? "warn" : undefined }, { l: "Permintaan menunggu", v: String(prN) }, { l: "PO terbuka", v: `${poN} · ${rp(poV)}` }] });
     }
   } catch (e) { console.error("exec purchasing", e); none("purchasing", "Data belum bisa dibaca."); }
+
+  if (lic.includes("fnb")) try {
+    const docs = (await Promise.all(targets.map(async (h) => ({ f: await fnbDoc(s.tid, h.id), p: await purDoc(s.tid, h.id) })))).filter((x) => x.f) as { f: { data: any }; p: { data: any } | null }[];
+    if (!docs.length) none("fnb", "Belum ada data. Buka aplikasi F&B untuk memulai."); else {
+      let rev = 0, cost = 0, waste = 0, over = 0;
+      for (const { f, p } of docs) {
+        const price: Record<string, number> = {}; for (const i of p?.data?.items || []) price[i.id] = num(i.price);
+        const k = fnbKpi(f.data, price); rev += k.rev; cost += k.cost; waste += k.waste;
+        over += (f.data.menus || []).filter((m: any) => m.price > 0 && menuCost(m, price) / m.price * 100 > (num(f.data.set?.fcTarget) || 32)).length;
+      }
+      const fc = rev > 0 ? (cost / rev) * 100 : null;
+      if (fc != null && fc > 35) issues.push({ sev: 2, mod: "fnb", text: `Food cost bulan ini ${fc.toFixed(1)}% (di atas 35%)` });
+      if (over) issues.push({ sev: 3, mod: "fnb", text: `${over} menu melewati target food cost` });
+      mods.push({ key: "fnb", status: "ok", stats: [{ l: "Penjualan bulan ini", v: rp(rev) }, { l: "Food cost", v: fc == null ? "-" : fc.toFixed(1) + "%", tone: fc != null && fc > 35 ? "warn" : undefined }, { l: "Waste bulan ini", v: rp(waste) }, { l: "Menu di atas target FC", v: String(over) }] });
+    }
+  } catch (e) { console.error("exec fnb", e); none("fnb", "Data belum bisa dibaca."); }
+
+  if (lic.includes("fo")) try {
+    const docs = (await Promise.all(targets.map((h) => foDoc(s.tid, h.id)))).filter((d) => d && !(d.data as FoDoc).set?.sample) as { data: FoDoc }[];
+    if (!docs.length) none("fo", "Belum ada data. Buka aplikasi Front Office untuk memulai."); else {
+      let sold = 0, avail = 0, rev = 0, mrev = 0, msold = 0, mdays = 0, arr = 0, dep = 0, noRoom = 0;
+      const t = jkt(), mk = t.slice(0, 7);
+      for (const { data } of docs) {
+        const ds = dayStats(data, t), ms = monthStats(data, mk, t), b = todayBoard(data, t);
+        sold += ds.sold; avail += ds.avail; rev += ds.rev; mrev += ms.rev; msold += ms.sold; mdays = Math.max(mdays, ms.daysCounted); arr += b.arr.length; dep += b.dep.length; noRoom += b.arr.filter((r) => !r.room).length;
+      }
+      const o = avail ? Math.round((sold / avail) * 1000) / 10 : 0, adr = msold ? mrev / msold : 0;
+      occ = o; kpi.occ = { k: "occ", l: "Okupansi", v: `${o}%` }; // okupansi dari reservasi Front Office (lebih akurat daripada status kamar)
+      if (noRoom) issues.push({ sev: 3, mod: "fo", text: `${noRoom} kedatangan hari ini belum punya nomor kamar` });
+      mods.push({ key: "fo", status: "ok", stats: [{ l: "Okupansi malam ini", v: `${o}%` }, { l: "Kedatangan / keberangkatan", v: `${arr} / ${dep}` }, { l: "ADR bulan ini", v: rp(adr) }, { l: "Pendapatan kamar hari ini", v: rp(rev) }] });
+    }
+  } catch (e) { console.error("exec fo", e); none("fo", "Data belum bisa dibaca."); }
 
   if (lic.includes("crm")) try {
     const docs = (await Promise.all(targets.map((h) => crmDoc(s.tid, h.id)))).filter(Boolean) as { data: any }[];

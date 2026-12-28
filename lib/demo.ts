@@ -9,6 +9,17 @@ import { putDoc as crmPut } from "@/lib/crm/store";
 import { putDoc as finPut } from "@/lib/finance/store";
 import { putDoc as purPut } from "@/lib/purchasing/store";
 import { makePurchasingSeed } from "@/lib/purchasing/seed";
+import { jakartaToday, syncFinance } from "@/lib/purchasing/finance";
+import { opsView } from "@/lib/purchasing/ops-link";
+import { putDoc as fnbPut } from "@/lib/fnb/store";
+import { makeFnbSeed } from "@/lib/fnb/seed";
+import { syncFnbFinance } from "@/lib/fnb/finance";
+import { putDoc as foPut } from "@/lib/fo/store";
+import { makeFoSeed } from "@/lib/fo/seed";
+import { roomsView } from "@/lib/fo/calc";
+import { syncFoFinance } from "@/lib/fo/finance";
+import { gateFrom } from "@/lib/fo/gate";
+import { getDoc as finGet } from "@/lib/finance/store";
 import { ensureBudgetTable } from "@/lib/budget/guard";
 import { ACCOUNT_LINES, calculateBudget, emptyAccounts } from "@/lib/budget/hotel-budget-final";
 import opsSeed from "@/lib/demo-data/ops.json";
@@ -17,7 +28,7 @@ import finSeed from "@/lib/demo-data/finance.json";
 
 // Mode "Masuk tanpa akun": setiap pengunjung mendapat klien demo sendiri (terpisah dari data asli),
 // berisi hotel, Owner tamu, lisensi semua aplikasi, dan data contoh. Dihapus otomatis setelah 24 jam.
-const MODS = ["hris", "finance", "crm", "ops", "budget", "purchasing"];
+const MODS = ["hris", "finance", "crm", "ops", "budget", "purchasing", "fnb", "fo"];
 const EMP: [string, string, string, number, number][] = [
   ["Andi Pratama", "Front Office", "Front Office Manager", 9000000, 1500000], ["Sari Wulandari", "Front Office", "Receptionist", 5500000, 750000],
   ["Budi Santoso", "Housekeeping", "Housekeeping Supervisor", 6500000, 800000], ["Dewi Lestari", "Housekeeping", "Room Attendant", 4800000, 500000],
@@ -121,11 +132,38 @@ export async function createDemo(ip: string): Promise<{ tid: string; uid: string
     if (rows.length) await q("insert into hr_att(id,emp_id,work_date,status,clock_in,clock_out,ot_hours,late_min,src,hotel_id) select x->>'id',x->>'emp',x->>'date',x->>'status',x->>'cin',x->>'cout',(x->>'ot')::float,(x->>'late')::int,'manual',$2 from jsonb_array_elements($1::jsonb) x", [JSON.stringify(rows), String(h.id)]);
 
     // Data contoh Ops, CRM, Finance, dan Hotel Budget: semua aplikasi langsung berisi, Dashboard Executive ikut terisi.
+    const pur: any = makePurchasingSeed(hname); pur.fin = { on: jakartaToday(), base: {} };
     const ops = fresh(opsSeed); ops.set = { ...ops.set, hotel: { n: hname, c: "Jakarta" } };
+    ops.inv = opsView(pur).map((x) => ({ id: "P" + x.pid, pid: x.pid, d: x.d, c: x.c, n: x.n, u: x.u, stock: x.stock, min: x.min, cost: x.cost })); // stok Operasional = stok gudang
     const crm = fresh(crmSeed); crm.hotel = { n: hname, c: "Jakarta" };
+    // Front Office: reservasi dan hunian kamar; status kamar di Operasional disamakan dengan hunian (satu sumber).
+    const fo: any = makeFoSeed(hname, "Jakarta", (ops.rooms || []).map((r: any) => ({ n: r.n, f: r.f, t: r.t })));
+    for (const v of roomsView(fo)) { const r = (ops.rooms || []).find((q: any) => q.n === v.n); if (!r) continue; if (v.occ && !["OC", "OD", "OOO", "OOS"].includes(r.s)) r.s = "OC"; else if (!v.occ && ["OC", "OD"].includes(r.s)) r.s = "VD"; r.arr = v.arr ? 1 : 0; r.due = v.occ && v.due ? 1 : 0; if (v.occ) r.vip = v.vip ? 1 : 0; }
     const fin = fresh(finSeed); for (const k of ["tx", "inv", "bills"]) for (const r of fin[k] || []) r.hotel = hname;
     await opsPut(tid, String(h.id), 0, ops, u.id); await crmPut(tid, String(h.id), 0, crm, u.id); await finPut(tid, 0, fin, u.id);
-    await purPut(tid, String(h.id), 0, makePurchasingSeed(hname), u.id);
+    // Gudang + tagihan supplier otomatis di Finance (riwayat penerimaan ikut ditagihkan; yang lama sudah dibayar).
+    await purPut(tid, String(h.id), 0, pur, u.id);
+    await syncFinance(tid, u.id, hname, pur);
+    // F&B: menu, resep, penjualan 30 hari, dan acara banquet; pendapatannya otomatis masuk Finance.
+    const fnb: any = makeFnbSeed(hname, "Jakarta", pur);
+    if (fnb) {
+      // beberapa tagihan Room Service dibebankan ke kamar tamu yang sedang menginap (muncul di folio Front Office)
+      const rsm = fnb.menus.find((m: any) => m.outlet === "Room Service"), td = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+      if (rsm) fo.res.filter((r: any) => r.status === "In House" && r.room).slice(0, 4).forEach((g: any, i: number) => fnb.sales.push({ id: "sg" + i, date: td, outlet: "Room Service", lines: [{ menu: rsm.id, qty: 1 + (i % 2) }], by: "kasir", note: "", ap: 1, resId: g.id, room: g.room }));
+      await fnbPut(tid, String(h.id), 0, fnb, u.id); await syncFnbFinance(tid, u.id, hname, fnb, gateFrom(fo)); // hari ini dibukukan setelah Front Office menutup hari
+    }
+    await foPut(tid, String(h.id), 0, fo, u.id); await syncFoFinance(tid, u.id, hname, fo);
+    const fcur = await finGet(tid);
+    if (fcur) {
+      const f: any = JSON.parse(JSON.stringify(fcur.data)), td = jakartaToday(), ago = (d: string) => Math.round((new Date(td).getTime() - new Date(d).getTime()) / 864e5);
+      for (const b of f.bills) {
+        if (b.src?.mod !== "purchasing") continue;
+        const age = ago(b.date);
+        if (age >= 20) { b.status = "Lunas"; b.paidOn = new Date(new Date(b.date).getTime() + 12 * 864e5).toISOString().slice(0, 10); if (b.paidOn > td) b.paidOn = td; f.tx.push({ id: "x-pb" + b.id, date: b.paidOn, acc: "a1", type: "out", amount: b.amount, hotel: hname, note: "Pembayaran " + b.no + " " + b.vendor, rec: true, ref: b.id, cat: b.cat }); }
+        else if (age >= 8) b.status = "Disetujui";
+      }
+      await finPut(tid, fcur.version + 0, f, u.id).catch(() => {});
+    }
     await ensureBudgetTable();
     const [yy, mm] = today.split("-").map(Number);
     for (const [scale, back] of [[0.94, 1], [1, 0]] as [number, number][]) {
@@ -134,13 +172,13 @@ export async function createDemo(ip: string): Promise<{ tid: string; uid: string
       await sql.query("insert into budget_report(tenant_id,user_id,file_name,report_json,created_at) values($1,$2,$3,$4::jsonb, now() - ($5 || ' days')::interval)", [tid, u.id, `${hname} - ${form.period}`.slice(0, 240), JSON.stringify(report), String(back * 30)]);
     }
     // Tim contoh (hanya bisa dilihat) dan riwayat aktivitas beberapa hari terakhir.
-    const staff: [string, string][] = [["sari.hk", "ops"], ["budi.eng", "ops"], ["dewi.sales", "crm"], ["rina.fin", "finance"], ["gudang", "purchasing"]], ids: string[] = [];
+    const staff: [string, string][] = [["sari.hk", "ops"], ["budi.eng", "ops"], ["dewi.sales", "crm"], ["rina.fin", "finance"], ["gudang", "purchasing"], ["chef.wira", "fnb"], ["resepsionis", "fo"]], ids: string[] = [];
     for (const [un, mod] of staff) { const [x] = await sql.query("insert into users(tenant_id,username,pass_hash,role,hotel_ids,modules) values($1,$2,$3,'staff',$4,$5) returning id", [tid, un, hashPassword(randomBytes(24).toString("hex")), [h.id], [mod]]); ids.push(x.id); }
     const ev: { u: string; a: string; d?: object; h: number }[] = [
       { u: u.id, a: "login", h: 1 }, { u: ids[0], a: "login", h: 3 }, { u: ids[2], a: "login", h: 6 }, { u: u.id, a: "user.modules", d: { id: ids[3] }, h: 20 }, { u: ids[1], a: "login", h: 27 },
       { u: u.id, a: "user.create", d: { username: "rina.fin", role: "staff" }, h: 30 }, { u: u.id, a: "finance.init", h: 31 }, { u: u.id, a: "user.create", d: { username: "dewi.sales", role: "staff" }, h: 52 },
       { u: u.id, a: "crm.init", h: 53 }, { u: ids[2], a: "login", h: 75 }, { u: u.id, a: "user.create", d: { username: "budi.eng", role: "staff" }, h: 98 }, { u: u.id, a: "user.create", d: { username: "sari.hk", role: "staff" }, h: 99 },
-      { u: u.id, a: "ops.init", h: 100 }, { u: u.id, a: "purchasing.init", h: 40 }, { u: u.id, a: "login", h: 101 },
+      { u: u.id, a: "ops.init", h: 100 }, { u: u.id, a: "purchasing.init", h: 40 }, { u: u.id, a: "fnb.init", h: 36 }, { u: u.id, a: "fo.init", h: 34 }, { u: u.id, a: "login", h: 101 },
     ];
     await sql.query("insert into audit_log(tenant_id,user_id,action,detail,at) select $1, (x->>'u')::uuid, x->>'a', x->'d', now() - ((x->>'h') || ' hours')::interval from jsonb_array_elements($2::jsonb) x", [tid, JSON.stringify(ev)]);
     await sql.query("insert into audit_log(tenant_id,user_id,action,detail) values($1,$2,'demo.start',$3::jsonb)", [tid, u.id, JSON.stringify({ ip })]);

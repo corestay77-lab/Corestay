@@ -1,9 +1,9 @@
 import { sql } from "./db";
 
-export type Activity = { at: string; icon: "profil" | "team" | "ops" | "crm" | "finance" | "purchasing" | "lock"; title: string; sub: string };
+export type Activity = { at: string; icon: "profil" | "team" | "ops" | "crm" | "finance" | "purchasing" | "fnb" | "fo" | "lock"; title: string; sub: string };
 
 const ROLE: Record<string, string> = { owner: "Owner", gm: "GM", staff: "Staf" };
-const APP: Record<string, string> = { ops: "Operasional", crm: "Sales CRM", finance: "Finance", purchasing: "Purchasing & Inventory" };
+const APP: Record<string, string> = { ops: "Operasional", crm: "Sales CRM", finance: "Finance", purchasing: "Purchasing & Inventory", fnb: "F&B & Kitchen", fo: "Front Office & Reservasi" };
 
 function describe(action: string, d: Record<string, unknown>, actor: string | null, target: string | null): Omit<Activity, "at"> {
   const who = actor || "Seseorang";
@@ -14,8 +14,11 @@ function describe(action: string, d: Record<string, unknown>, actor: string | nu
     const m: Record<string, string> = { toggle: "Status akun diubah", reset: "Password direset", modules: "Akses aplikasi diubah", hotel: "Hotel staf diubah" };
     return { icon: "team", title: (m[action.slice(5)] ?? "Akun diubah") + t, sub: `Oleh ${who}` };
   }
-  const init = action.match(/^(ops|crm|finance|purchasing)\.init$/);
-  if (init) return { icon: init[1] as "ops" | "crm" | "finance" | "purchasing", title: `${APP[init[1]]} mulai dipakai`, sub: `Oleh ${who}` };
+  if (action === "purchasing.bill") return { icon: "finance", title: `${Number(d.n) || 1} tagihan supplier dibuat otomatis`, sub: "Dari penerimaan barang di Purchasing" };
+  if (action === "fnb.revenue") return { icon: "finance", title: "Pendapatan F&B tercatat otomatis di Finance", sub: "Dari penjualan dan acara banquet" };
+  if (action === "fo.revenue") return { icon: "finance", title: "Pendapatan kamar tercatat otomatis di Finance", sub: "Dari reservasi dan folio tamu" };
+  const init = action.match(/^(ops|crm|finance|purchasing|fnb|fo)\.init$/);
+  if (init) return { icon: init[1] as "ops" | "crm" | "finance" | "purchasing" | "fnb" | "fo", title: `${APP[init[1]]} mulai dipakai`, sub: `Oleh ${who}` };
   if (action === "admin.license") return { icon: "lock", title: "Lisensi diperbarui", sub: "Oleh admin CoreStay" };
   if (action === "admin.status") return { icon: "lock", title: `Status akun hotel: ${String(d.status ?? "")}`, sub: "Oleh admin CoreStay" };
   if (action === "admin.hotel") return { icon: "lock", title: `Hotel ditambahkan: ${String(d.name ?? "")}`, sub: "Oleh admin CoreStay" };
