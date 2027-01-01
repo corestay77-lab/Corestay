@@ -4,6 +4,7 @@ import { getDoc, putDoc, resolveHotel } from "@/lib/fo/store";
 import { syncFoFinance } from "@/lib/fo/finance";
 import { syncFnbFinance } from "@/lib/fnb/finance";
 import { getDoc as fnbGet } from "@/lib/fnb/store";
+import { newRoomClash, type FoDoc } from "@/lib/fo/calc";
 import { gateFrom } from "@/lib/fo/gate";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export async function PUT(req: Request) {
   if (!hotel || hotel.id !== b?.hotel) return json({ error: "Hotel tidak valid untuk akun Anda." }, 403);
   const d = b.data;
   if (!d || d.v !== 1 || !Array.isArray(d.types) || !Array.isArray(d.rooms) || !Array.isArray(d.res)) return json({ error: "Struktur data tidak valid." }, 400);
+  const clash = newRoomClash(((await getDoc(s.tid, hotel.id))?.data as FoDoc) ?? null, d as never);
+  if (clash) return json({ error: clash }, 422);
   const r = await putDoc(s.tid, hotel.id, Number(b.version) || 0, d, s.uid);
   if (!r.ok) return json({ error: "Data sudah diubah pengguna lain." }, 409);
   if (r.version === 1) await audit(s.tid, s.uid, "fo.init", { hotel: hotel.id });

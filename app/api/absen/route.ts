@@ -30,8 +30,9 @@ export async function GET(req:Request){ // ?q=kode-QR → nama hotel (untuk dita
 async function checkPin(d:Doc,code:string,pin:string){
   const e=d.emps.find((x:any)=>String(x.code||'').toUpperCase()===code.trim().toUpperCase()&&x.status==='Aktif');
   if(!e)return {err:'ID karyawan atau PIN salah'};
-  const r=(await q(`select pin_hash, fails, locked_until > now() as locked from hr_pin where emp_id=$1`,[e.id]))[0];
+  const r=(await q(`select pin_hash, fails, locked_until > now() as locked, locked_until <= now() as expired from hr_pin where emp_id=$1`,[e.id]))[0];
   if(!r)return {err:'PIN belum diatur. Minta HRD mengatur PIN Anda.'};
+  if(r.expired){await q(`update hr_pin set fails=0, locked_until=null where emp_id=$1`,[e.id]);r.fails=0}
   if(r.locked)return {err:'Akun terkunci 15 menit karena PIN salah berulang kali.'};
   if(!verifySecret(pin,r.pin_hash)){await q(`update hr_pin set fails=fails+1, locked_until=case when fails+1>=5 then now()+interval '15 minutes' else locked_until end where emp_id=$1`,[e.id]);
     return {err:'ID karyawan atau PIN salah'}}
@@ -71,7 +72,7 @@ export async function POST(req:Request){
       if(acc>maxAcc){if(!soft)return fail(`Akurasi GPS ±${accR} m (maks ${maxAcc} m). Pindah ke area terbuka lalu ulangi lokasi.`);warn=`Akurasi GPS ±${accR} m`}
       else if(dist!==null&&dist>radius){if(!soft)return fail(`Anda ${dist} m dari ${hotel} (maks ${radius} m). Absen hanya bisa di area hotel.`);warn=`${dist} m dari hotel`}}
     if(!selfieOk(b.selfie))return fail('Selfie dari kamera diperlukan untuk absen.');
-    if(d.periods[p.n.date.slice(0,7)]==='locked')return fail('Payroll periode ini sudah dikunci. Hubungi HRD.');
+    if(d.periods[(p.open?.work_date||p.n.date).slice(0,7)]==='locked')return fail('Payroll periode ini sudah dikunci. Hubungi HRD.');
     if(p.kind==='in'){
       const g=await gate(d,e.id,geo,p.n);if(!g.ok)return fail(g.reason);const sh=g.r!,late=Math.max(0,absMin(p.n.date,p.n.time)-absMin(sh.workDate,sh.start)-(Number(d.settings.tol)||0));
       const ins=await q(`insert into hr_att(id,emp_id,work_date,status,clock_in,late_min,dist,acc,src,note,shift,shift_start,hotel_id) values($1,$2,$3,'Hadir',$4,$5,$6,$7,'qr',$8,$9,$10,$11) on conflict do nothing returning id`,[crypto.randomUUID(),e.id,sh.workDate,p.n.time,late,dist,accR,warn?'⚠ '+warn:null,shiftLabel(sh)||null,sh.start,H.id]);
