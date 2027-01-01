@@ -7,6 +7,7 @@ import { getDoc as purDoc } from "@/lib/purchasing/store";
 import { getDoc as fnbDoc } from "@/lib/fnb/store";
 import { getDoc as foDoc } from "@/lib/fo/store";
 import { dayStats, jkt, monthStats, todayBoard, type FoDoc } from "@/lib/fo/calc";
+import { catchUpFinance } from "@/lib/finance-catchup";
 import { fnbKpi, menuCost } from "@/lib/fnb/kpi";
 import { getDoc as crmDoc } from "@/lib/crm/store";
 import { resolveHotel, type H } from "@/lib/hoteldoc";
@@ -47,6 +48,7 @@ export async function buildSummary(s: Sess, wanted: string | null, period: Perio
   const none = (key: string, note: string) => mods.push({ key, status: "none", stats: [], note });
 
   if (lic.includes("finance")) try {
+    await catchUpFinance(s.tid, s.uid); // sama seperti Finance dan Budget: susulkan pendapatan FO/F&B yang tertunda
     const d = await finDoc(s.tid);
     if (!d) none("finance", "Belum ada data. Mulai catat transaksi di Finance."); else {
       const S: any = d.data, hn = sel?.name || null, hf = (r: any) => !hn || r.hotel === hn;

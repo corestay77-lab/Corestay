@@ -12,15 +12,29 @@ export const holds = (r: Res) => r.status === "Booked" || r.status === "In House
 // Reservasi yang menempati kamar pada malam tertentu (forecast=true ikut menghitung yang masih Booked).
 export const occupiedOn = (doc: FoDoc, date: string, forecast = false) => (doc.res || []).filter((r) => (STAY.has(r.status) || (forecast && r.status === "Booked")) && r.ci <= date && date < r.co);
 
+// Tamu yang lewat tanggal check-out tetapi masih In House tetap memegang kamarnya sampai benar-benar check-out.
+const endOf = (today: string) => (r: Res) => (r.status === "In House" && r.co <= today ? addDays(today, 1) : r.co);
+// Bentrok kamar yang baru muncul pada simpanan ini (bentrok lama pada data tersimpan tidak memblokir).
+export function newRoomClash(prev: FoDoc | null, next: FoDoc, today = jkt()): string | null {
+  const sig = (r: Res) => [r.room, r.ci, r.co, r.status].join("|"), old = new Map((prev?.res || []).map((r) => [r.id, sig(r)])), eco = endOf(today);
+  const live = (next.res || []).filter((r) => r.room && (r.status === "Booked" || r.status === "In House"));
+  for (const a of live) {
+    if (old.get(a.id) === sig(a)) continue;
+    const b = live.find((x) => x.id !== a.id && x.room === a.room && a.ci < eco(x) && x.ci < eco(a));
+    if (b) return `Kamar ${a.room} bentrok: ${a.guest?.name || "tamu"} dan ${b.guest?.name || "tamu"}. Pindahkan salah satu ke kamar lain.`;
+  }
+  return null;
+}
 // Kamar kosong untuk tipe dan rentang tanggal tertentu (tidak bentrok dengan reservasi lain yang memegang kamar).
 export function freeRooms(doc: FoDoc, type: string, ci: string, co: string, exclude = "") {
-  const busy = new Set((doc.res || []).filter((r) => r.id !== exclude && holds(r) && r.room && r.ci < co && ci < r.co).map((r) => r.room));
+  const eco = endOf(jkt());
+  const busy = new Set((doc.res || []).filter((r) => r.id !== exclude && holds(r) && r.room && r.ci < co && ci < eco(r)).map((r) => r.room));
   return (doc.rooms || []).filter((x) => (!type || x.t === type) && !busy.has(x.n));
 }
 // Sisa kamar yang bisa dijual untuk tipe (memperhitungkan reservasi yang belum diberi nomor kamar).
 export function availableCount(doc: FoDoc, type: string, ci: string, co: string, exclude = "") {
-  const total = (doc.rooms || []).filter((x) => x.t === type).length; let worst = total;
-  for (let d = ci; d < co; d = addDays(d, 1)) { const used = (doc.res || []).filter((r) => r.id !== exclude && holds(r) && r.type === type && r.ci <= d && d < r.co).length; worst = Math.min(worst, total - used); }
+  const total = (doc.rooms || []).filter((x) => x.t === type).length; let worst = total; const eco = endOf(jkt());
+  for (let d = ci; d < co; d = addDays(d, 1)) { const used = (doc.res || []).filter((r) => r.id !== exclude && holds(r) && r.type === type && r.ci <= d && d < eco(r)).length; worst = Math.min(worst, total - used); }
   return Math.max(0, worst);
 }
 export function folio(r: Res) {
@@ -49,5 +63,5 @@ export function todayBoard(doc: FoDoc, today = jkt()) {
 // Tampilan per kamar untuk Operasional (status hunian dan kedatangan/keberangkatan hari ini).
 export function roomsView(doc: FoDoc, today = jkt()) {
   const inh = new Map((doc.res || []).filter((r) => r.status === "In House" && r.room).map((r) => [r.room, r])), arr = new Set((doc.res || []).filter((r) => r.status === "Booked" && r.ci === today && r.room).map((r) => r.room));
-  return (doc.rooms || []).map((x) => { const g = inh.get(x.n); return { n: x.n, f: x.f, t: x.t, occ: !!g, due: !!g && g.co === today, arr: arr.has(x.n), vip: !!g?.guest?.vip }; });
+  return (doc.rooms || []).map((x) => { const g = inh.get(x.n); return { n: x.n, f: x.f, t: x.t, occ: !!g, due: !!g && g.co <= today, arr: arr.has(x.n), vip: !!g?.guest?.vip }; });
 }

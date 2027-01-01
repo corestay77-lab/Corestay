@@ -31,7 +31,8 @@ export function computeActuals(fin: any | null, emps: any[] | null, hotel: strin
     const a = (acc[c] ||= { actual: 0, ytdActual: 0 }); a.ytdActual += amount; if (m === target) a.actual += amount; return true;
   };
   const mine = (h: unknown) => !hotel || norm(h) === norm(hotel);
-  for (const b of fin?.bills || []) if (mine(b.hotel) && add((b.src?.pcat && PUR[b.src.pcat]) || FIN[b.cat], Number(b.amount) || 0, b.date)) info.bills++;
+  // tagihan payroll dilewati: gaji sudah diambil langsung dari HRIS (mencegah hitung ganda)
+  for (const b of fin?.bills || []) if (b.src?.mod !== "hris" && mine(b.hotel) && add((b.src?.pcat && PUR[b.src.pcat]) || FIN[b.cat], Number(b.amount) || 0, b.date)) info.bills++;
   for (const i of fin?.inv || []) if (mine(i.hotel) && i.status !== "Draf" && add(FIN[i.cat], (Number(i.amount) || 0) * (1 + (Number(i.svc) || 0) / 100), i.date)) info.invoices++;
   // kas langsung (tanpa tagihan/invoice terkait) agar pembayaran tagihan tidak dihitung dua kali
   for (const t of fin?.tx || []) if (!t.ref && mine(t.hotel) && add(FIN[t.cat], Number(t.amount) || 0, t.date)) info.tx++;
@@ -39,7 +40,7 @@ export function computeActuals(fin: any | null, emps: any[] | null, hotel: strin
   for (const e of emps || []) {
     if (e.status !== "Aktif" || !mine(e.hotel)) continue;
     const d = HR_DEPT(e.dept), c1 = code(d + " \u2014 Salary & Wages"), c2 = code(d + " \u2014 Employee Benefits"); info.emps++;
-    for (const [c, v] of [[c1, Number(e.basic) || 0], [c2, Number(e.allowance) || 0]] as [string | null, number][]) if (c && v) { const a = (acc[c] ||= { actual: 0, ytdActual: 0 }); a.actual += v; a.ytdActual += v * month; }
+    for (const [c, v] of [[c1, Number(e.basic) || 0], [c2, (Number(e.allowance) || 0) + (Number(e.medical) || 0) + (Number(e.meal) || 0)]] as [string | null, number][]) if (c && v) { const a = (acc[c] ||= { actual: 0, ytdActual: 0 }); a.actual += v; a.ytdActual += v * month; }
   }
   const out: Acc = {}; for (const [c, v] of Object.entries(acc)) out[c] = { actual: Math.round(v.actual), ytdActual: Math.round(v.ytdActual) };
   return { accounts: out, info };

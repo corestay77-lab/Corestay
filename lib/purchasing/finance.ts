@@ -9,7 +9,7 @@ export type FinDoc = { v: number; acc: any[]; inv: any[]; bills: any[]; tx: any[
 
 // Kategori barang gudang -> kategori biaya di Finance
 const FIN_CAT: Record<string, string> = { Amenities: "dx-room", "Linen & Laundry": "dx-room", "Bahan Kebersihan": "dx-room", "Bahan Makanan": "dx-fb", Minuman: "dx-fb", Sparepart: "ux-pom", "ATK & Cetak": "ux-ag" };
-export const blankFin = (): FinDoc => ({ v: 2, acc: [], inv: [], bills: [], tx: [], lock: "", log: [], seq: { i: 1, b: 1, t: 1 } });
+export const blankFin = (): FinDoc => ({ v: 2, acc: [{ id: "a1", name: "Rekening operasional", open: 0, c: 1 }], inv: [], bills: [], tx: [], lock: "", log: [], seq: { i: 1, b: 1, t: 1 } });
 const pad = (n: number) => String(n).padStart(4, "0");
 const addDays = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 864e5).toISOString().slice(0, 10);
 const termDays = (t: unknown) => { const m = /(\d+)/.exec(String(t || "")); return m ? Number(m[1]) : 0; };
@@ -81,7 +81,8 @@ export async function syncFinance(tid: string, uid: string, hotelName: string, d
     if (!(await financeLicensed(tid))) return { created: 0, skipped: "finance", pay: { map: {}, debt: 0 } };
     for (let i = 0; i < 4; i++) {
       const cur = await finGet(tid), fin: FinDoc = cur ? (JSON.parse(JSON.stringify(cur.data)) as FinDoc) : blankFin();
-      fin.bills ||= []; fin.seq ||= { i: 1, b: fin.bills.length + 1, t: 1 };
+      fin.bills ||= []; if (!fin.acc?.length) fin.acc = blankFin().acc; // tanpa rekening, pendapatan FO/F&B tidak bisa dibukukan
+      fin.seq ||= { i: 1, b: fin.bills.length + 1, t: 1 };
       const created = applyBills(doc, fin, hotelName);
       if (!created) return { created: 0, pay: payMap(fin, hotelName) };
       const r = await finPut(tid, cur?.version ?? 0, fin, uid);

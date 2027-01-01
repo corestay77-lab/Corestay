@@ -67,7 +67,9 @@ export function compute(e:Emp,db:DB){
   const cm=costModel(payInOf(e,db),1,S),{basic,medical,meal,thr:thrProv,jsCo,jsEmp,gross,ptkp,jabatan,pkpM,pkpY,pphY,pphM,insurance,other,total}=cm;
   // Penyesuaian bulan berjalan. Potongan absensi (alpa/telat) DIISI MANUAL oleh HRD per karyawan per bulan di Payroll;
   // angka dari Rekap hanya menjadi saran (dibatasi maks. gaji pokok).
-  const h1=Math.min(otHours,1),h2=Math.max(otHours-1,0);
+  // PP 35/2021: jam pertama SETIAP HARI lembur dibayar 1,5x, jam berikutnya 2x (bukan hanya jam pertama dalam sebulan).
+  const perDay=new Map<string,number>();for(const a of db.att)if(a.empId===e.id&&a.date.startsWith(p))perDay.set(a.date,(perDay.get(a.date)||0)+(a.otHours||0));
+  const h1=[...perDay.values()].reduce((t,h)=>t+Math.min(h,1),0),h2=Math.max(otHours-h1,0);
   const overtime=basic/(S.otDiv||173)*(S.otRate1*h1+S.otRate2*h2);
   const sugAlpa=basic/(S.alpaDiv||26)*alpa,sugLate=lateMin*(S.lateCut||0),suggest=Math.min(basic,sugAlpa+sugLate);
   const manualCut=Math.max(0,Number(db.cuts?.[p]?.[e.id])||0);

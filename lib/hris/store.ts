@@ -46,7 +46,7 @@ async function flush(){
   try{const d:any={...doc};delete d.att;
     const cut=new Date(Date.now()-200*864e5).toISOString().slice(0,10);d.sched=d.sched.filter((s:any)=>s.date>=cut); // jadwal lama dipangkas agar data tetap ringan
     const r=await api('/api/hris/state',{method:'PUT',body:JSON.stringify({data:d,version})});version=r.version;saveErr=''}
-  catch(e:any){if(e.status===409){saveErr=e.message;await loadAll()}else if(e.status===401){gate={state:'login'}}else saveErr='Gagal menyimpan: '+e.message}
+  catch(e:any){if(e.status===409||e.status===403){saveErr=e.message;await loadAll()}else if(e.status===401){gate={state:'login'}}else saveErr='Gagal menyimpan: '+e.message}
   saving=false;emit();if(dirty)flush()}
 const save=()=>{clearTimeout(timer);timer=setTimeout(flush,500)};
 export function update(fn:(d:DB)=>DB,log?:string){
