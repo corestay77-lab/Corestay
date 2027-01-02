@@ -5,6 +5,6 @@ export const MODULES: Record<string, { name: string; short: string; icon: string
   ops: { name: "Ops · Housekeeping & Engineering", short: "Ops", icon: "🛎️", color: "#a98bff", href: "/ops", desc: "Status kamar, work order, preventive maintenance, utilitas", ready: true },
   purchasing: { name: "Purchasing & Inventory", short: "Gudang", icon: "📦", color: "#f2a65a", href: "/purchasing", desc: "Stok gudang, permintaan barang, pesanan ke supplier, penerimaan, dan pengeluaran", ready: true },
   fnb: { name: "F&B & Kitchen", short: "F&B", icon: "🍽️", color: "#e76f51", href: "/fnb", desc: "Menu dan resep, HPP dan food cost, penjualan harian, waste, dan acara banquet", ready: true },
-  fo: { name: "Front Office & Reservasi", short: "Front Office", icon: "🛎️", color: "#3b82c4", href: "/fo", desc: "Reservasi, check-in dan check-out, kalender kamar, folio tamu, okupansi, ADR, dan RevPAR", ready: true },
+  fo: { name: "Front Office & F&B", short: "FO & F&B", icon: "🛎️", color: "#3b82c4", href: "/fo", desc: "Reservasi, check-in dan check-out, outlet F&B, night audit, kalender kamar, folio tamu, okupansi, ADR, dan RevPAR", ready: true },
   budget: { name: "Hotel Budget", short: "Budget", icon: "📊", color: "#f5c04a", href: "/budget", desc: "Anggaran, proyeksi, dan laporan final", ready: true },
 };
