@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser, userModules } from "@/lib/data";
-import { getDoc, resolveHotel } from "@/lib/fo/store";
+import { frontDoc } from "@/lib/pms/fo";
+import { resolveHotel } from "@/lib/fo/store";
 import { roomsView, type FoDoc } from "@/lib/fo/calc";
 import { licensedModule } from "@/lib/purchasing/ops-link";
 
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const wanted = new URL(req.url).searchParams.get("hotel");
   const { hotel } = await resolveHotel(s, wanted);
   if (!hotel || hotel.id !== wanted) return json({ error: "Hotel tidak valid untuk akun Anda." }, 403);
-  const doc = await getDoc(s.tid, hotel.id);
+  const doc = await frontDoc(s.tid, hotel.id);
   if (!doc || (doc.data as FoDoc).set?.sample) return json({ rooms: null });
   return json({ rooms: roomsView(doc.data as FoDoc) });
 }
