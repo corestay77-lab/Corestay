@@ -12,7 +12,7 @@ export default async function Layanan() {
   const s = await currentUser(); if (!s) redirect("/login");
   const [t, on] = await Promise.all([tenantInfo(s.tid), userModules(s.tid, s.uid, s.role)]);
   if (!t) redirect("/login");
-  const mg = s.role !== "staff", keys = Object.keys(MODULES).filter((k) => mg || on.includes(k));
+  const mg = s.role !== "staff", keys = Object.keys(MODULES).filter((k) => (mg || on.includes(k)) && !(k === "fnb" && on.includes("fo"))) /* F&B menyatu di kartu Front Office */;
   return (
     <Shell hotel={t.name} active="Layanan">
       <h2 style={{ margin: 0 }}>Layanan</h2>

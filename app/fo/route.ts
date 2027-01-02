@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   } catch (e) { console.error("fo hk", e); }
   let fb: unknown = { rev: {}, chg: [] };
   try { if (await licensedModule(s.tid, "fnb")) { const f = await fnbGet(s.tid, hotel.id), t = new Date(Date.now() + 7 * 36e5), mk = (o: number) => new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - o, 1)).toISOString().slice(0, 7); if (f && !(f.data as { set?: { sample?: boolean } }).set?.sample) fb = fbSummary(f.data, [mk(0), mk(1)]); } } catch (e) { console.error("fo fb", e); }
-  const boot = { fb, hk, hasOpsRooms: !!seedRooms, opsRooms: seedRooms, state: doc?.data ?? null, version: doc?.version ?? 0, hotel, hotels, me: { u: s.name.toLowerCase(), gm: s.role !== "staff" } };
+  const boot = { fb, hk, hasOpsRooms: !!seedRooms, opsRooms: seedRooms, state: doc?.data ?? null, version: doc?.version ?? 0, hotel, hotels, me: { u: s.name.toLowerCase(), gm: s.role !== "staff" }, canFnb: (await userModules(s.tid, s.uid, s.role)).includes("fnb") };
   const js = "window.__CS=" + JSON.stringify(boot).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + ";";
   return new Response(withNav(FO_HTML.replace("/*__CS__*/", () => js), "Layanan"), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

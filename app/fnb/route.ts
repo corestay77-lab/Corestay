@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   // Front Office (PMS): daftar tamu menginap untuk "bebankan ke kamar", dan penanda bahwa penutupan hari dipegang Front Office.
   let inh: { id: string; room: string; name: string }[] = [], gated = false;
   try { if (await licensedModule(s.tid, "fo")) { const f = await foGet(s.tid, hotel.id), d = f?.data as FoDoc | undefined; if (d && gateFrom(d)) { gated = true; inh = (d.res || []).filter((r) => r.status === "In House" && r.room).map((r) => ({ id: r.id, room: r.room, name: r.guest.name })); } } } catch (e) { console.error("fnb fo", e); }
-  const boot = { inh, gated, link, state: doc?.data ?? null, version: doc?.version ?? 0, hotel, hotels, me: { u: s.name.toLowerCase(), gm: s.role !== "staff" } };
+  const boot = { inh, gated, link, state: doc?.data ?? null, version: doc?.version ?? 0, hotel, hotels, me: { u: s.name.toLowerCase(), gm: s.role !== "staff" }, canFo: (await userModules(s.tid, s.uid, s.role)).includes("fo") };
   const js = "window.__CS=" + JSON.stringify(boot).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029") + ";";
   return new Response(withNav(FNB_HTML.replace("/*__CS__*/", () => js), "Layanan"), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

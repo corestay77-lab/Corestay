@@ -13,7 +13,7 @@ export default async function Home() {
   if (!t) redirect("/login");
   const mg = s.role !== "staff", RL: Record<string, string> = { owner: "Owner", gm: "General Manager", staff: "Staf" };
   // Staf hanya melihat aplikasi yang diberikan; Owner/GM juga melihat modul yang belum berlisensi (terkunci).
-  const keys = Object.keys(MODULES).filter((k) => mg || on.includes(k));
+  const keys = Object.keys(MODULES).filter((k) => (mg || on.includes(k)) && !(k === "fnb" && on.includes("fo"))) /* F&B menyatu di kartu Front Office */;
   // Ringkasan asli hanya untuk Owner/GM. Jika gagal dibaca, beranda tetap tampil.
   const sum = mg ? await buildSummary(s, null, "m").catch((e) => { console.error("home summary", e); return null; }) : null;
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Jakarta" }).format(new Date()));
