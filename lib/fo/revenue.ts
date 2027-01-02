@@ -13,7 +13,7 @@ export type Sale = { date: string; outlet: string; food: number; bev: number; tx
 export function collect(fo: any, fnb: any, today: string) {
   const rows: Row[] = [], sales: Sale[] = [], nights: { date: string; res: string; amt: number }[] = [];
   for (const r of fo?.res || []) {
-    if (r.status !== "In House" && r.status !== "Checked Out") continue;
+    if ((r.status !== "In House" && r.status !== "Checked Out") || r.pms) continue;
     const end = r.co > r.ci ? r.co : add(r.ci, 1);
     for (let d = r.ci; d < end && d <= today; d = add(d, 1)) { nights.push({ date: d, res: r.id, amt: N(r.rate) }); rows.push({ date: d, code: "41101", amt: N(r.rate) }); }
     for (const c of r.charges || []) {
@@ -32,6 +32,24 @@ export function collect(fo: any, fnb: any, today: string) {
   return { rows, sales, nights };
 }
 
+// Data PMS: baris folio sudah termasuk 21%, laporan memakai nilai bersih.
+export const net = (g: unknown) => Math.round(N(g) / 1.21);
+const DEPT: Record<string, string> = { BFAST: "Restoran", RESTORAN: "Restoran", "R.SERV": "Room Service", BANQUET: "Banquet", CAFEGEBY: "Cafe", MINIBAR: "Minibar" };
+export function fromPms(pms: any, today: string) {
+  const rows: Row[] = [], sales: Sale[] = [], nights: { date: string; res: string; amt: number }[] = [], pay: any[] = [];
+  for (const b of pms?.bill || []) {
+    if (b.tg > today) continue;
+    if ((b.t === "K" || b.t === "E") && b.k > 0 && b.paym !== 3) pay.push({ d: b.tg, amt: b.k, method: ({ 1: "Tunai", 2: "Kartu", 4: "Transfer", 5: "Kartu", 6: "QRIS", 7: "E-Wallet" } as any)[b.paym] || "Lainnya" });
+    if (!(b.d > 0) || !["RM", "BF", "D"].includes(b.t)) continue;
+    const a = net(b.d);
+    if (b.t === "RM") { nights.push({ date: b.tg, res: b.reg, amt: a }); rows.push({ date: b.tg, code: "41101", amt: a }); }
+    else if (DEPT[b.dept]) { const o = DEPT[b.dept]; sales.push({ date: b.tg, outlet: o, food: a, bev: 0, tx: 1 }); rows.push({ date: b.tg, code: OUTLET[o] || "41209", amt: a }); }
+    else rows.push({ date: b.tg, code: b.dept === "LAUNDRY" ? "41303" : b.dept === "SPA" ? "41304" : "41308", amt: a });
+  }
+  const res = [...(pms?.gh || []).map((g: any) => ({ id: g.reg, ci: g.in, status: "PMS", payments: [] })), { status: "-", payments: pay }];
+  return { rows, sales, nights, res: res.map((x: any) => (x.status === "PMS" ? { ...x, status: "Checked Out", co: x.ci, pms: 1 } : x)), audits: (pms?.log || []).map((l: any) => ({ date: l.tg })) };
+}
+
 // Anggaran bulanan per akun dari laporan final Hotel Budget (form_data). null = belum diisi.
 export function budgetOf(form: any, month: string): Record<string, number> | null {
   if (!form || String(form.yearStart) !== month.slice(0, 4)) return null;
@@ -46,8 +64,11 @@ export function budgetOf(form: any, month: string): Record<string, number> | nul
   return out;
 }
 
-export function report(fo: any, fnb: any, form: any, date: string, today: string) {
-  const { rows, sales, nights } = collect(fo, fnb, today), mk = date.slice(0, 7), y = date.slice(0, 4);
+export function report(fo: any, fnb: any, form: any, date: string, today: string, pms: any = null) {
+  const { rows, sales, nights } = collect(fo, fnb, today);
+  const P = fromPms(pms, today); rows.push(...P.rows); sales.push(...P.sales); nights.push(...P.nights);
+  if (pms) fo = { rooms: pms.rooms, res: [...(fo?.res || []), ...P.res], audits: [...(fo?.audits || []), ...P.audits] };
+  const mk = date.slice(0, 7), y = date.slice(0, 4);
   const inDay = (d: string) => d === date, inM = (d: string) => d.slice(0, 7) === mk && d <= date, inY = (d: string) => d.slice(0, 4) === y && d <= date;
   const ly = (Number(y) - 1) + date.slice(4), inLy = (d: string) => d.slice(0, 7) === ly.slice(0, 7) && d <= ly;
   const budM = budgetOf(form, mk), months = Array.from({ length: Number(mk.slice(5)) }, (_, i) => budgetOf(form, y + "-" + String(i + 1).padStart(2, "0")));
@@ -70,6 +91,9 @@ export function report(fo: any, fnb: any, form: any, date: string, today: string
   const subs = pnl.filter((l) => l.kind === "total"), grand = line("TOTAL REVENUES", all, null, "grand");
   for (const i of [2, 5]) { const d = subs.map((l) => l.v[i]).filter((v): v is number => v !== null); grand.v[i] = d.length ? d.reduce((a, b) => a + b, 0) : null; }
   pnl.push(grand);
+  // Harga di aplikasi belum termasuk 21%.
+  const plus = (label: string, f: (n: number) => number, kind = "line") => ({ label, kind, v: grand.v.map((n) => (n === null ? null : f(n))) });
+  pnl.push(plus("SERVICE CHARGE 10%", (n) => Math.round(n * 0.1)), plus("GOVERNMENT TAX 10%", (n) => Math.round(n * 0.11)), plus("TOTAL REVENUES (INCL. 21%)", (n) => Math.round(n * 0.1) + Math.round(n * 0.11) + Math.round(n), "total"));
 
   const rooms = (fo?.rooms || []).length;
   const stat = (f: (d: string) => boolean, from: string) => {

@@ -39,7 +39,9 @@ export function availableCount(doc: FoDoc, type: string, ci: string, co: string,
 }
 export function folio(r: Res) {
   const room = nightsOf(r) * (Number(r.rate) || 0), extra = (r.charges || []).reduce((a, c) => a + (Number(c.amt) || 0), 0), paid = (r.payments || []).reduce((a, p) => a + (Number(p.amt) || 0), 0);
-  return { room, extra, total: room + extra, paid, balance: room + extra - paid };
+  // Semua harga ++ : service 10%, lalu pajak 10% atas (harga + service).
+  const sub = room + extra, on = r.status !== "Checked Out" || (r as { tax?: number }).tax === 1, svc = on ? Math.round(sub * 0.1) : 0, tax = on ? Math.round((sub + svc) * 0.1) : 0, total = sub + svc + tax;
+  return { room, extra, svc, tax, total, paid, balance: total - paid };
 }
 // Malam yang sudah dibukukan sebagai pendapatan kamar (sampai hari ini).
 // Malam yang sudah lewat otomatis dibukukan; malam hari ini baru dibukukan setelah hari ditutup (night audit).
