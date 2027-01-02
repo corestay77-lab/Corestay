@@ -3,6 +3,7 @@ import { currentUser, userModules } from "@/lib/data";
 import { getDoc, resolveHotel } from "@/lib/fo/store";
 import { getDoc as fnbGet } from "@/lib/fnb/store";
 import { licensedModule } from "@/lib/purchasing/ops-link";
+import { getDoc as pmsGet } from "@/lib/pms/store";
 import { report } from "@/lib/fo/revenue";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +27,11 @@ export async function GET(req: Request) {
     const rs = await sql.query("select report_json from budget_report where tenant_id=$1 order by created_at desc limit 20", [s.tid]);
     form = rs.map((r) => (r.report_json as any)?.form_data).find((f) => f && String(f.hotelName || "").trim().toLowerCase() === hotel.name.trim().toLowerCase() && String(f.yearStart) === date.slice(0, 4)) || null;
   } catch { /* belum ada tabel anggaran */ }
-  const R = report(fo, fnb, form, date, today);
+  const pms = (await pmsGet(s.tid, hotel.id))?.data;
+  const R = report(fo, fnb, form, date, today, pms);
 
   const pnlHead = ["Hari Ini", "Bulan Ini (Actual)", "%", "Budget Bulan Ini", "%", "Variance", "%", "Last Year", "YTD Actual", "YTD Budget", "YTD Variance"];
-  const grand = R.pnl[R.pnl.length - 1].v;
+  const grand = R.pnl.find((l) => l.kind === "grand")!.v;
   const pnl = R.pnl.map((l) => {
     if (l.kind === "head") return { label: l.label, kind: "head", c: [] as string[] };
     const [d, m, b, ly, y, yb] = l.v as V[];
@@ -59,8 +61,8 @@ th{background:#0b1740;color:#fff;font-size:11px}td:first-child,th:first-child{te
 .head td{background:#e0f2fe;font-weight:800}.total td{background:#f1f5f9;font-weight:700}.grand td{background:#fef3c7;font-weight:800}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bar a,.bar button,.bar input,.bar select{font:inherit;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:inherit;text-decoration:none}
 @media print{.bar{display:none}body{background:#fff;padding:0;font-size:9px}th,td{padding:3px 4px}@page{size:A4 landscape;margin:8mm}td:first-child{position:static}}</style>
-<form class="bar" method="get"><a href="/fo?h=${encodeURIComponent(hotel.id)}">← Front Office</a>${hotels.length > 1 ? `<select name="h">${hotels.map((h) => `<option value="${esc(h.id)}"${h.id === hotel.id ? " selected" : ""}>${esc(h.name)}</option>`).join("")}</select>` : `<input type="hidden" name="h" value="${esc(hotel.id)}">`}<input type="date" name="d" value="${date}" max="${today}"><button>Tampilkan</button><button type="button" onclick="print()">Cetak / PDF</button><a href="?${esc(qs)}&format=csv">Unduh Excel (CSV)</a></form>
+<form class="bar" method="get"><a href="/pms?h=${encodeURIComponent(hotel.id)}">← PMS</a>${hotels.length > 1 ? `<select name="h">${hotels.map((h) => `<option value="${esc(h.id)}"${h.id === hotel.id ? " selected" : ""}>${esc(h.name)}</option>`).join("")}</select>` : `<input type="hidden" name="h" value="${esc(hotel.id)}">`}<input type="date" name="d" value="${date}" max="${today}"><button>Tampilkan</button><button type="button" onclick="print()">Cetak / PDF</button><a href="?${esc(qs)}&format=csv">Unduh Excel (CSV)</a></form>
 <h1>${esc(hotel.name)} — Daily Revenue Report</h1><div>${esc(date)} · ${R.closed ? "Sudah Night Audit" : "BELUM Night Audit (angka sementara)"}${R.hasBudget ? "" : " · Anggaran belum ada: simpan laporan final di Hotel Budget"}</div>
 ${tables.map(table).join("")}
-<p>Angka belum memisahkan pajak dan service charge. Budget F&amp;B dibandingkan pada total F&amp;B karena Hotel Budget menganggarkan per Food/Beverage, bukan per akun outlet. Last Year hanya muncul bila ada datanya di aplikasi.</p></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+<p>Harga di aplikasi belum termasuk 21%: service dan pajak dihitung dari total revenue (bisa berbeda pembulatan dengan folio). Penerimaan pembayaran sudah termasuk 21%. Budget F&amp;B dibandingkan pada total F&amp;B karena Hotel Budget menganggarkan per Food/Beverage, bukan per akun outlet. Last Year hanya muncul bila ada datanya di aplikasi.</p></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

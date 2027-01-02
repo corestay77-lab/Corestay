@@ -14,6 +14,8 @@ const page = (body: string) => new Response(`<!doctype html><meta charset="utf-8
 
 // Menyajikan Front Office & Reservasi. Status kebersihan kamar dibaca dari Operasional (housekeeping).
 export async function GET(req: Request) {
+  // Aplikasi lama digantikan PMS (data lama tetap ada; buka dengan ?lama=1 untuk menyalin).
+  { const u = await currentUser(); if (u && !new URL(req.url).searchParams.has("lama") && (await userModules(u.tid, u.uid, u.role)).includes("fo")) return new Response(null, { status: 302, headers: { Location: "/pms" } }); }
   const s = await currentUser(); if (!s) return go("/login");
   if (!(await userModules(s.tid, s.uid, s.role)).includes("fo")) return go("/m/fo");
   const { hotel, hotels } = await resolveHotel(s, new URL(req.url).searchParams.get("h"));
