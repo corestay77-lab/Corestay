@@ -5,6 +5,8 @@ import { getDoc as fnbGet } from "@/lib/fnb/store";
 import { applyRevenue as foRevenue } from "@/lib/fo/finance";
 import { applyRevenue as fnbRevenue } from "@/lib/fnb/finance";
 import { financeLicensed, type FinDoc } from "@/lib/purchasing/finance";
+import { getDoc as pmsGet } from "@/lib/pms/store";
+import { syncPmsFinance } from "@/lib/pms/revenue";
 import { gateFrom } from "@/lib/fo/gate";
 
 // Menyusulkan pendapatan Front Office dan F&B ke Finance (mis. setelah pergantian hari, saat tidak ada yang menyimpan data).
@@ -13,6 +15,7 @@ export async function catchUpFinance(tid: string, uid: string) {
   try {
     if (!(await financeLicensed(tid))) return 0;
     const hotels = await sql.query("select id::text as id, name from hotels where tenant_id=$1", [tid]);
+    for (const h of hotels) { const p = await pmsGet(tid, String(h.id)).catch(() => null); if (p) await syncPmsFinance(tid, uid, String(h.name), p.data); }
     for (let i = 0; i < 3; i++) {
       const cur = await finGet(tid); if (!cur) return 0;
       const fin: FinDoc = JSON.parse(JSON.stringify(cur.data)); fin.tx ||= []; let n = 0;

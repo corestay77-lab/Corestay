@@ -5,7 +5,7 @@ import { getDoc as finDoc } from "@/lib/finance/store";
 import { getDoc as opsDoc } from "@/lib/ops/store";
 import { getDoc as purDoc } from "@/lib/purchasing/store";
 import { getDoc as fnbDoc } from "@/lib/fnb/store";
-import { getDoc as foDoc } from "@/lib/fo/store";
+import { frontDoc as foDoc } from "@/lib/pms/fo";
 import { dayStats, jkt, monthStats, todayBoard, type FoDoc } from "@/lib/fo/calc";
 import { catchUpFinance } from "@/lib/finance-catchup";
 import { fnbKpi, menuCost } from "@/lib/fnb/kpi";
@@ -133,7 +133,7 @@ export async function buildSummary(s: Sess, wanted: string | null, period: Perio
 
   if (lic.includes("fo")) try {
     const docs = (await Promise.all(targets.map((h) => foDoc(s.tid, h.id)))).filter((d) => d && !(d.data as FoDoc).set?.sample) as { data: FoDoc }[];
-    if (!docs.length) none("fo", "Belum ada data. Buka aplikasi Front Office untuk memulai."); else {
+    if (!docs.length) none("fo", "Belum ada data. Buka PMS untuk memulai."); else {
       let sold = 0, avail = 0, rev = 0, mrev = 0, msold = 0, mdays = 0, arr = 0, dep = 0, noRoom = 0;
       const t = jkt(), mk = t.slice(0, 7);
       for (const { data } of docs) {
